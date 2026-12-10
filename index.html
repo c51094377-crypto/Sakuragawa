@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>桜川小学校警備シミュレーター (Prototype v3)</title>
+  <title>桜川小学校警備シミュレーター (Prototype v4)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
     body { overflow: hidden; background: #111; font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif; color: #fff; }
@@ -88,8 +88,8 @@
       <div class="org-title">SAKURA-GAWA SECURITY SQUAD (S.S.S) / 桜川警備隊</div>
       <h1>桜川小学校警備シミュレーター</h1>
       <p>
-        舞台：舞川市立桜川小学校（校舎配置図準拠・立体3D窓版 v3）<br />
-        本館（1F〜3F）・児童昇降口＆給食室・南舎（1F〜3F）・児童クラブ・体育館を配置図通りに構成。<br />
+        舞台：舞川市立桜川小学校（校内配置図・1F〜3Fフロア構成反映版 v4）<br />
+        西棟・東棟（1F〜3F）・正面玄関・1F警備室・体育館・運動場を配置通りに再現。<br />
         マウス移動（またはドラッグ）＋WASDキーで移動します。
       </p>
       <button class="start-btn" id="startBtn">勤務・巡回を開始する</button>
@@ -102,7 +102,7 @@
       <div class="panel">
         <div class="org-title">S.S.S / 桜川警備隊 勤務中（ワンオペ）</div>
         <div class="school-title">舞川市立桜川小学校</div>
-        <div class="location-badge" id="locationLabel">現在地：校庭・前庭</div>
+        <div class="location-badge" id="locationLabel">現在地：運動場・校舎前</div>
       </div>
 
       <div class="panel clock-box">
@@ -117,11 +117,11 @@
     <div class="bottom-bar">
       <div class="panel controls-hint">
         <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動 ／ <kbd>Shift</kbd> 速歩 ／ <kbd>Space</kbd> ジャンプ ／ ドラッグ・マウスで視点<br />
-        <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 階移動 ／ <kbd>G</kbd> 体育館 ／ <kbd>N</kbd> 南舎 ／ <kbd>Esc</kbd> ポーズ<br />
+        <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 階移動 ／ <kbd>G</kbd> 体育館 ／ <kbd>P</kbd> 1F警備室へ直行 ／ <kbd>Esc</kbd> ポーズ<br />
         <kbd>R</kbd> 天候切替（晴れ/雨） ／ <kbd>T</kbd> 時間進行速度切替
       </div>
       <div class="panel flavor-toast" id="flavorNote">
-        【メモ】1F放送室は防音が弱く、廊下へ音が漏れやすい。トイレのドアは晴れの日に3分の1ほど半開きになる。
+        【メモ】教室は南向きアルミサッシ窓、廊下は明るい片側窓構成。天候でトイレ扉の閉まり具合や空模様が変化する。
       </div>
     </div>
   </div>
@@ -136,10 +136,10 @@
       }
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x8bbbe0);
-      scene.fog = new THREE.Fog(0x8bbbe0, 90, 280);
+      scene.background = new THREE.Color(0x88bae0);
+      scene.fog = new THREE.Fog(0x88bae0, 95, 290);
 
-      const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 450);
+      const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 460);
       camera.rotation.order = 'YXZ';
 
       const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -153,12 +153,12 @@
       scene.add(hemiLight);
 
       const dirLight = new THREE.DirectionalLight(0xfff7e8, 1.15);
-      dirLight.position.set(40, 85, 35);
+      dirLight.position.set(35, 85, 45);
       dirLight.castShadow = true;
       dirLight.shadow.mapSize.set(2048, 2048);
       dirLight.shadow.camera.near = 10;
-      dirLight.shadow.camera.far = 240;
-      const d = 85;
+      dirLight.shadow.camera.far = 250;
+      const d = 90;
       dirLight.shadow.camera.left = -d;
       dirLight.shadow.camera.right = d;
       dirLight.shadow.camera.top = d;
@@ -191,21 +191,21 @@
       }
 
       // --- マテリアル定義 ---
-      const matGround = new THREE.MeshStandardMaterial({ color: 0xc2ab82, roughness: 0.95 });
-      const matAsphalt = new THREE.MeshStandardMaterial({ color: 0x3f444c, roughness: 0.88 });
+      const matGround = new THREE.MeshStandardMaterial({ color: 0xc4ad84, roughness: 0.95 });
+      const matAsphalt = new THREE.MeshStandardMaterial({ color: 0x434850, roughness: 0.88 });
       const matConcrete = new THREE.MeshStandardMaterial({ color: 0xb8b4aa, roughness: 0.85 });
       const matGrass = new THREE.MeshStandardMaterial({ color: 0x5d7f47, roughness: 0.95 });
       const matWallExt = new THREE.MeshStandardMaterial({ color: 0xe6e1d6, roughness: 0.82 });
-      const matWallInt = new THREE.MeshStandardMaterial({ color: 0xf5f3ed, roughness: 0.85 });
+      const matWallInt = new THREE.MeshStandardMaterial({ color: 0xf6f4ee, roughness: 0.85 });
       const matFloorWood = new THREE.MeshStandardMaterial({ color: 0xb68757, roughness: 0.68 });
       const matFloorTile = new THREE.MeshStandardMaterial({ color: 0xd0d6dd, roughness: 0.6 });
       const matRoof = new THREE.MeshStandardMaterial({ color: 0x626c78, roughness: 0.72 });
       const matDoor = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.6 });
-      const matSash = new THREE.MeshStandardMaterial({ color: 0x7a848e, roughness: 0.4, metalness: 0.25 });
+      const matSash = new THREE.MeshStandardMaterial({ color: 0x7c8690, roughness: 0.38, metalness: 0.25 });
       const matGlass = new THREE.MeshPhysicalMaterial({
         color: 0xaedbf5,
         transparent: true,
-        opacity: 0.32,
+        opacity: 0.3,
         roughness: 0.1,
         metalness: 0.1,
         depthWrite: false
@@ -240,7 +240,7 @@
         return mesh;
       }
 
-      // 実際の3D窓ユニット（サッシ外枠・縦桟・横桟・ガラス板）を生成
+      // 実際の3D窓（アルミサッシ枠・縦桟・横桟・ガラス板）
       function addRealWindow(x, y, z, width, height, rotY = 0, panes = 3) {
         const winGroup = new THREE.Group();
         winGroup.position.set(x, y, z);
@@ -249,7 +249,6 @@
         const frameThick = 0.06;
         const frameDepth = 0.16;
 
-        // 上下左右のサッシ枠
         const topBar = new THREE.Mesh(new THREE.BoxGeometry(width, frameThick, frameDepth), matSash);
         topBar.position.set(0, height / 2 - frameThick / 2, 0);
         const botBar = new THREE.Mesh(new THREE.BoxGeometry(width, frameThick, frameDepth), matSash);
@@ -260,7 +259,6 @@
         rightBar.position.set(width / 2 - frameThick / 2, 0, 0);
         winGroup.add(topBar, botBar, leftBar, rightBar);
 
-        // 縦桟
         for (let i = 1; i < panes; i++) {
           const px = -width / 2 + (width / panes) * i;
           const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.035, height - frameThick * 2, 0.08), matSash);
@@ -268,31 +266,26 @@
           winGroup.add(vBar);
         }
 
-        // 横桟（中段）
         const hBar = new THREE.Mesh(new THREE.BoxGeometry(width - frameThick * 2, 0.035, 0.08), matSash);
         hBar.position.set(0, 0.08, 0);
         winGroup.add(hBar);
 
-        // ガラス面
         const glass = new THREE.Mesh(new THREE.BoxGeometry(width - frameThick * 2, height - frameThick * 2, 0.02), matGlass);
         winGroup.add(glass);
 
         scene.add(winGroup);
       }
 
-      // 窓を貫通させた壁面（腰壁＋上垂れ壁＋柱＋複数の実際の3D窓）を構築
-      function addWindowedWallX(x, baseY, floorH, zStart, zEnd, winCount = 3, collide = true) {
+      function addWindowedWallX(x, baseY, floorH, zStart, zEnd, winCount = 2, collide = true) {
         const len = zEnd - zStart;
         const zCenter = (zStart + zEnd) / 2;
-        const sillH = 0.92;     // 腰壁高さ
-        const winH = 1.45;      // 窓高さ
-        const lintelH = Math.max(0.2, floorH - sillH - winH); // 上垂れ壁
+        const sillH = 0.92;
+        const winH = 1.45;
+        const lintelH = Math.max(0.2, floorH - sillH - winH);
 
-        // 腰壁・上垂れ壁
         addBox(0.3, sillH, len, x, baseY + sillH / 2, zCenter, matWallExt, collide);
         addBox(0.3, lintelH, len, x, baseY + sillH + winH + lintelH / 2, zCenter, matWallExt, collide);
 
-        // 窓間の柱と実際の3D窓
         const seg = len / winCount;
         const winW = Math.min(2.1, seg * 0.72);
         const pillarW = seg - winW;
@@ -363,7 +356,7 @@
         scene.add(crown);
       }
 
-      // --- 1. 敷地・外周（周辺は軽量背景＋校庭・前庭） ---
+      // --- 1. 敷地・外周（校内配置図・全体図に準拠：北に校舎＋体育館、南に運動場） ---
       const outerGround = new THREE.Mesh(new THREE.PlaneGeometry(540, 540), matGrass);
       outerGround.rotation.x = -Math.PI / 2;
       outerGround.position.y = -0.05;
@@ -379,222 +372,167 @@
         scene.add(m);
       }
 
-      // 校舎全体グラウンド・前庭（Z: -45 〜 +75, X: -45 〜 +45）
-      addBox(90, 0.1, 120, 0, 0, 15, matGround, false, false);
-      addFloorZone(0, 15, 90, 120, 0, '校庭・敷地内');
-      addBox(42, 0.12, 24, 0, 0.01, -4, matAsphalt, false, false);
-      addFloorZone(0, -4, 42, 24, 0.06, '本館前・昇降口前庭');
+      // 校舎前舗装（Z: -25 〜 -5）と南側運動場（Z: -5 〜 +55）
+      addBox(74, 0.12, 20, -4, 0.01, -15, matAsphalt, false, false);
+      addFloorZone(-4, -15, 74, 20, 0.06, '校舎前・正面玄関前庭');
 
-      addTree(-18, -8, 1.0);
-      addTree(18, -7, 1.1);
-      addTree(-24, 18, 1.0);
+      addBox(74, 0.1, 60, -4, 0, 25, matGround, false, false);
+      addFloorZone(-4, 25, 74, 60, 0, '運動場');
 
-      // --- 2. 校舎配置図準拠の建物群 ---
-      // 座標系: 北がマイナスZ、南がプラスZ、西がマイナスX、東がプラスX
-      // [本館] Z = -22（幅36, 奥行11, 1F〜3F）
-      // [児童昇降口・給食室] Z = -10（中央に児童昇降口、東側に給食室）
-      // [南舎] Z = +14（幅34, 奥行11, 1F〜3F）
-      // [放課後児童クラブ] Z = +24（第2クラブ西側・第1クラブ東側）
-      // [体育館] Z = +35（幅26, 奥行16）
+      // 運動場トラックリング
+      const trackRing = new THREE.Mesh(
+        new THREE.RingGeometry(16, 17.2, 48),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+      );
+      trackRing.rotation.x = -Math.PI / 2;
+      trackRing.position.set(-4, 0.06, 25);
+      scene.add(trackRing);
 
+      addTree(-36, -6, 1.1);
+      addTree(28, -6, 1.1);
+      addTree(-34, 46, 1.2);
+      addTree(28, 46, 1.2);
+
+      // --- 2. 西棟・東棟（1F〜3F・Z = -22, 幅48, 奥行11）＋正面玄関・西門/東門 ---
+      // 図解シート準拠：北側が教室・部屋、南側（運動場側）が廊下・正面玄関
       const floorH = 3.6;
+      const wingW = 48;
+      const wingD = 11;
+      const wingZ = -22;
+      const wingX = -8;
 
-      // 横長校舎棟（本館・南舎）を1フロア分構築する関数
-      function buildHorizontalWing(wingName, centerX, centerZ, width, depth, floorNum, rooms, northWin = true, southWin = true) {
+      function buildSchoolFloor(floorNum, rooms) {
         const baseY = (floorNum - 1) * floorH + 0.2;
-        const roomD = depth * 0.64;
-        const hallD = depth - roomD;
-        // 本館：北側が教室・南側が廊下／南舎：北側が廊下・南側が教室
-        const isNorth = wingName === '本館';
-        const roomCenterZ = isNorth ? centerZ - hallD / 2 : centerZ + hallD / 2;
-        const hallCenterZ = isNorth ? centerZ + hallD / 2 : centerZ - hallD / 2;
+        const roomD = wingD * 0.64;
+        const hallD = wingD - roomD;
+        const roomCenterZ = wingZ - hallD / 2;
+        const hallCenterZ = wingZ + hallD / 2;
 
-        // 床スラブと張り出し庇
-        addBox(width + 0.6, 0.22, depth + 0.6, centerX, baseY - 0.1, centerZ, matConcrete, false);
-        addBox(width, 0.18, depth, centerX, baseY - 0.02, centerZ, matFloorWood, false);
-        addFloorZone(centerX, hallCenterZ, width, hallD, baseY, `${wingName} ${floorNum}F 廊下`);
+        addBox(wingW + 0.6, 0.22, wingD + 0.6, wingX, baseY - 0.1, wingZ, matConcrete, false);
+        addBox(wingW, 0.18, wingD, wingX, baseY - 0.02, wingZ, matFloorWood, false);
+        addFloorZone(wingX, hallCenterZ, wingW, hallD, baseY, `${floorNum}F 廊下`);
 
-        // 左右（東西）の妻壁（3D窓付き）
-        addWindowedWallX(centerX - width / 2, baseY, floorH, centerZ - depth / 2, centerZ + depth / 2, 2, true);
-        addWindowedWallX(centerX + width / 2, baseY, floorH, centerZ - depth / 2, centerZ + depth / 2, 2, true);
+        // 東西妻壁（3D窓付き）
+        addWindowedWallX(wingX - wingW / 2, baseY, floorH, wingZ - wingD / 2, wingZ + wingD / 2, 2, true);
+        addWindowedWallX(wingX + wingW / 2, baseY, floorH, wingZ - wingD / 2, wingZ + wingD / 2, 2, true);
 
-        // 部屋ごとの区画（西から東へ並べる）
-        const segW = width / rooms.length;
+        const segW = wingW / rooms.length;
         rooms.forEach((room, idx) => {
-          const rx = centerX - width / 2 + segW * (idx + 0.5);
-          const x0 = centerX - width / 2 + segW * idx;
+          const rx = wingX - wingW / 2 + segW * (idx + 0.5);
+          const x0 = wingX - wingW / 2 + segW * idx;
           const x1 = x0 + segW;
-          addFloorZone(rx, roomCenterZ, segW, roomD, baseY, `${wingName} ${floorNum}F ${room.name}`);
+          addFloorZone(rx, roomCenterZ, segW, roomD, baseY, `${floorNum}F ${room.name}`);
 
-          // 部屋間の仕切り壁
           if (idx > 0) {
             addBox(0.2, floorH, roomD, x0, baseY + floorH / 2, roomCenterZ, matWallInt);
           }
 
-          // 外壁（教室側には実際の3D窓を配置）
-          const extZ = isNorth ? centerZ - depth / 2 : centerZ + depth / 2;
-          const hasWin = isNorth ? northWin : southWin;
-          if (hasWin) {
-            addWindowedWallZ(extZ, baseY, floorH, x0, x1, Math.max(2, Math.floor(segW / 2.4)), true);
-          } else {
-            addBox(segW, floorH, 0.3, rx, baseY + floorH / 2, extZ, matWallExt, true);
-          }
+          // 北側外壁（3D窓）
+          addWindowedWallZ(wingZ - wingD / 2, baseY, floorH, x0, x1, 3, true);
 
-          // 廊下側の壁（出入口開口あり）
-          const hallWallZ = isNorth ? roomCenterZ + roomD / 2 : roomCenterZ - roomD / 2;
+          // 廊下側仕切り（出入口開口あり）
+          const hallWallZ = roomCenterZ + roomD / 2;
           addBox(segW * 0.34, floorH, 0.2, x0 + segW * 0.17, baseY + floorH / 2, hallWallZ, matWallInt);
           addBox(segW * 0.34, floorH, 0.2, x1 - segW * 0.17, baseY + floorH / 2, hallWallZ, matWallInt);
           addBox(segW * 0.32, floorH - 2.2, 0.2, rx, baseY + 2.2 + (floorH - 2.2) / 2, hallWallZ, matWallInt);
 
-          // 部屋名プレート
-          const signZ = hallWallZ + (isNorth ? 0.15 : -0.15);
-          addSign(room.name, rx, baseY + 2.55, signZ, isNorth ? 0 : Math.PI, room.isSecurity ? '#3a1414' : '#1e325c', room.sub || '');
+          addSign(room.name, rx, baseY + 2.55, hallWallZ + 0.15, 0, room.isSecurity ? '#4a1515' : '#1e325c', room.sub || '');
 
           if (room.type === 'classroom') {
-            addBox(3.2, 1.1, 0.1, rx, baseY + 1.55, extZ + (isNorth ? 0.25 : -0.25), new THREE.MeshStandardMaterial({ color: 0x1e462d }), false);
+            addBox(3.2, 1.1, 0.1, rx, baseY + 1.55, wingZ - wingD / 2 + 0.25, new THREE.MeshStandardMaterial({ color: 0x1e462d }), false);
             for (let r = -1; r <= 1; r++) {
               for (let c = -1; c <= 1; c++) {
-                addBox(0.62, 0.66, 0.44, rx + c * 1.4, baseY + 0.33, roomCenterZ + r * 1.1, matDoor, false);
+                addBox(0.62, 0.66, 0.44, rx + c * 1.35, baseY + 0.33, roomCenterZ + r * 1.1, matDoor, false);
               }
             }
+          } else if (room.type === 'security') {
+            // 警備室：監視デスク＆モニター
+            addBox(1.2, 0.75, 2.4, rx, baseY + 0.38, roomCenterZ, new THREE.MeshStandardMaterial({ color: 0x2b303a }));
+            addBox(0.15, 0.55, 0.85, rx - 0.3, baseY + 1.05, roomCenterZ - 0.5, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), false);
+            addBox(0.15, 0.55, 0.85, rx - 0.3, baseY + 1.05, roomCenterZ + 0.5, new THREE.MeshBasicMaterial({ color: 0x34d399 }), false);
           } else if (room.type === 'toilet') {
-            createToiletDoor(rx - 0.45, baseY, hallWallZ + (isNorth ? 0.12 : -0.12), isNorth ? 0 : Math.PI, room.name);
+            createToiletDoor(rx - 0.45, baseY, hallWallZ + 0.12, 0, room.name);
           }
         });
 
-        // 廊下側外壁（出入口・渡り廊下接続部を開口）
-        const outerHallZ = isNorth ? centerZ + depth / 2 : centerZ - depth / 2;
-        addBox(width * 0.36, floorH, 0.25, centerX - width * 0.32, baseY + floorH / 2, outerHallZ, matWallExt);
-        addBox(width * 0.36, floorH, 0.25, centerX + width * 0.32, baseY + floorH / 2, outerHallZ, matWallExt);
-        addBox(width * 0.28, floorH - 2.4, 0.25, centerX, baseY + 2.4 + (floorH - 2.4) / 2, outerHallZ, matWallExt);
-
-        // 階段
+        // 階段（西棟側・東棟側）
         if (floorNum < 3) {
-          const stairX = centerX + width * 0.12;
-          const stairZ = hallCenterZ;
           const steps = 12;
-          for (let s = 0; s < steps; s++) {
-            const sy = baseY + (s + 0.5) * (floorH / steps);
-            const sx = stairX - 2.2 + s * 0.38;
-            addBox(0.42, floorH / steps, 2.0, sx, sy, stairZ, matFloorTile, false);
-            addFloorZone(sx, stairZ, 0.5, 2.0, sy + (floorH / steps) / 2, `${wingName} 階段 (${floorNum}F→${floorNum + 1}F)`);
-          }
-          addBox(4.6, 0.9, 0.08, stairX, baseY + 1.8, stairZ - 0.95, matHandrail, false);
+          [wingX - 8, wingX + 12].forEach((sxBase, sIdx) => {
+            for (let s = 0; s < steps; s++) {
+              const sy = baseY + (s + 0.5) * (floorH / steps);
+              const sx = sxBase - 2.0 + s * 0.35;
+              addBox(0.4, floorH / steps, 1.8, sx, sy, hallCenterZ, matFloorTile, false);
+              addFloorZone(sx, hallCenterZ, 0.5, 1.8, sy + (floorH / steps) / 2, `階段 (${floorNum}F→${floorNum + 1}F)`);
+            }
+            addBox(4.2, 0.9, 0.08, sxBase, baseY + 1.8, hallCenterZ - 0.85, matHandrail, false);
+          });
         }
       }
 
-      // --- 本館（Z = -22, 幅36, 奥行11）配置図準拠 ---
-      // 1F: 職員室 / 職員玄関《受付》 / 校長室 / 志ルーム / 保健室 / 家庭科室
-      buildHorizontalWing('本館', 0, -22, 36, 11, 1, [
+      // 1F：職員室 / 校長室 / 保健室 / 警備室 / 図書室 / 多目的教室 / 1年教室
+      buildSchoolFloor(1, [
         { name: '職員室', type: 'special' },
-        { name: '職員玄関《受付》', type: 'special' },
         { name: '校長室', type: 'special' },
-        { name: '志ルーム', type: 'special' },
         { name: '保健室', type: 'special' },
-        { name: '家庭科室', type: 'special' }
+        { name: '警備室', type: 'security', isSecurity: true, sub: 'S.S.S 拠点' },
+        { name: '図書室', type: 'special' },
+        { name: '多目的教室', type: 'classroom' },
+        { name: '1年教室', type: 'classroom' }
       ]);
-      // 2F: 2年 / 1年1組 / 1年2組 / 準理科室 / 理科室
-      buildHorizontalWing('本館', 0, -22, 36, 11, 2, [
-        { name: '2年', type: 'classroom' },
-        { name: '1年1組', type: 'classroom' },
-        { name: '1年2組', type: 'classroom' },
-        { name: '準理科室', type: 'special' },
-        { name: '理科室', type: 'special' }
+
+      // 2F：理科室 / 2年教室 / 1年教室 / 家庭科室 / 5年教室 / 6年教室
+      buildSchoolFloor(2, [
+        { name: '理科室', type: 'special' },
+        { name: '2年教室', type: 'classroom' },
+        { name: '1年教室', type: 'classroom' },
+        { name: '家庭科室', type: 'special' },
+        { name: '5年教室', type: 'classroom' },
+        { name: '6年教室', type: 'classroom' }
       ]);
-      // 3F: 4年1組 / 4年2組 / 学習ルーム / 準音楽室 / 音楽室
-      buildHorizontalWing('本館', 0, -22, 36, 11, 3, [
-        { name: '4年1組', type: 'classroom' },
-        { name: '4年2組', type: 'classroom' },
-        { name: '学習ルーム', type: 'classroom' },
-        { name: '準音楽室', type: 'special' },
-        { name: '音楽室', type: 'special' }
-      ]);
-      addBox(36.8, 0.45, 11.8, 0, 3 * floorH + 0.3, -22, matRoof, false);
 
-      // --- 本館と南舎の間：児童昇降口・給食室・渡り廊下 ---
-      // 児童昇降口（中央 Z = -12）
-      addBox(7.5, 0.2, 6, 0, 0.1, -12, matFloorTile, false);
-      addBox(8.2, 0.35, 6.6, 0, 3.3, -12, matConcrete, false);
-      addBox(0.3, 3.2, 0.3, -3.8, 1.6, -9.2, matConcrete, true);
-      addBox(0.3, 3.2, 0.3, 3.8, 1.6, -9.2, matConcrete, true);
-      addFloorZone(0, -12, 7.5, 6, 0.2, '児童昇降口');
-      addSign('児童昇降口', 0, 2.5, -9.1, 0, '#1e325c');
-
-      // 給食室（東側 Z = -12, X = +9）
-      addBox(8, 3.4, 6, 9, 1.7, -12, matWallExt);
-      addRealWindow(9, 1.8, -9.0, 2.2, 1.3, 0, 2);
-      addFloorZone(9, -12, 8, 6, 0.2, '給食室');
-      addSign('給食室', 9, 2.5, -8.9, 0, '#1e325c');
-
-      // 渡り廊下（本館南廊下〜南舎北廊下を接続）
-      addBox(5.5, 0.2, 26, 0, 0.1, -3, matFloorTile, false);
-      addBox(6.0, 0.25, 26, 0, 3.3, -3, matRoof, false);
-      addFloorZone(0, -3, 5.5, 26, 0.2, '校舎間 渡り廊下');
-
-      // --- 南舎（Z = +14, 幅34, 奥行11）配置図準拠 ---
-      // 1F: トイレ / 多目的ルーム / こすもす3組 / こすもす2組 / こすもす1組 / 通級指導教室（＋西側3年生）
-      buildHorizontalWing('南舎', 0, 14, 34, 11, 1, [
-        { name: 'トイレ', type: 'toilet', sub: '建付け注意' },
-        { name: '多目的ルーム', type: 'classroom' },
-        { name: 'こすもす3組', type: 'classroom' },
-        { name: 'こすもす2組', type: 'classroom' },
-        { name: 'こすもす1組', type: 'classroom' },
-        { name: '通級指導教室', type: 'special' }
-      ]);
-      // 南舎1F 西側突出部「3年生」
-      addBox(6.5, 3.4, 5.5, -20.2, 1.7, 11.2, matWallExt);
-      addRealWindow(-20.2, 1.8, 8.5, 2.2, 1.4, 0, 3);
-      addFloorZone(-20.2, 11.2, 6.5, 5.5, 0.2, '南舎 1F 3年生');
-      addSign('3年生', -20.2, 2.4, 8.4, 0, '#1e325c');
-
-      // 2F: トイレ / 5年2組 / 児童会室(代表委員会) / 図書室（＋西側5年1組）
-      buildHorizontalWing('南舎', 0, 14, 34, 11, 2, [
-        { name: 'トイレ', type: 'toilet', sub: '建付け注意' },
-        { name: '5年2組', type: 'classroom' },
-        { name: '児童会室(代表委員会)', type: 'special' },
-        { name: '図書室', type: 'special' }
-      ]);
-      // 南舎2F 西側突出部「5年1組」
-      addBox(6.5, 3.4, 5.5, -20.2, floorH + 1.7, 11.2, matWallExt);
-      addRealWindow(-20.2, floorH + 1.8, 8.5, 2.2, 1.4, 0, 3);
-      addFloorZone(-20.2, 11.2, 6.5, 5.5, floorH + 0.2, '南舎 2F 5年1組');
-      addSign('5年1組', -20.2, floorH + 2.4, 8.4, 0, '#1e325c');
-
-      // 3F: アリス少人数 / 6年1組 / 6年2組 / 図工室 / 教具・情報機器・体育備品
-      buildHorizontalWing('南舎', 0, 14, 34, 11, 3, [
-        { name: 'アリス少人数', type: 'classroom' },
-        { name: '6年1組', type: 'classroom' },
-        { name: '6年2組', type: 'classroom' },
+      // 3F：音楽室 / 3年教室 / 4年教室 / 図工室 / 6年教室 / 5年教室
+      buildSchoolFloor(3, [
+        { name: '音楽室', type: 'special' },
+        { name: '3年教室', type: 'classroom' },
+        { name: '4年教室', type: 'classroom' },
         { name: '図工室', type: 'special' },
-        { name: '教具・情報機器・体育備品', type: 'special' }
+        { name: '6年教室', type: 'classroom' },
+        { name: '5年教室', type: 'classroom' }
       ]);
-      addBox(34.8, 0.45, 11.8, 0, 3 * floorH + 0.3, 14, matRoof, false);
 
-      // --- 放課後児童クラブ（南舎と体育館の間 Z = +24.5） ---
-      addBox(11, 3.0, 5.5, -7.5, 1.5, 24.5, matWallExt);
-      addRealWindow(-7.5, 1.6, 21.8, 2.4, 1.2, 0, 3);
-      addFloorZone(-7.5, 24.5, 11, 5.5, 0.2, '放課後第2児童クラブ');
-      addSign('放課後第2児童クラブ', -7.5, 2.3, 21.7, 0, '#1e325c');
+      addBox(wingW + 0.8, 0.45, wingD + 0.8, wingX, 3 * floorH + 0.3, wingZ, matRoof, false);
 
-      addBox(11, 3.0, 5.5, 7.5, 1.5, 24.5, matWallExt);
-      addRealWindow(7.5, 1.6, 21.8, 2.4, 1.2, 0, 3);
-      addFloorZone(7.5, 24.5, 11, 5.5, 0.2, '放課後第1児童クラブ');
-      addSign('放課後第1児童クラブ', 7.5, 2.3, 21.7, 0, '#1e325c');
+      // 正面玄関（南側中央 X = -8, Z = -15.5）＆西門・東門
+      addBox(6.5, 0.2, 4.5, wingX, 0.1, -15.5, matFloorTile, false);
+      addBox(7.2, 0.35, 5.0, wingX, 3.2, -15.5, matConcrete, false);
+      addBox(0.28, 3.1, 0.28, wingX - 3.3, 1.55, -13.2, matConcrete, true);
+      addBox(0.28, 3.1, 0.28, wingX + 3.3, 1.55, -13.2, matConcrete, true);
+      addFloorZone(wingX, -15.5, 6.5, 4.5, 0.2, '正面玄関');
+      addSign('正面玄関', wingX, 2.45, -13.1, 0, '#1e325c', '舞川市立桜川小学校');
 
-      // --- 体育館（最南端 Z = +37, 幅26, 奥行15） ---
-      const gymX = 0, gymZ = 37, gymW = 26, gymD = 15, gymH = 7.5;
+      addSign('西門（通用門）', wingX - wingW / 2 - 1, 1.6, -12, 0, '#102442');
+      addSign('東門（通用門）', wingX + wingW / 2 + 1, 1.6, -12, 0, '#102442');
+
+      // --- 3. 体育館（校舎の右側・東側 X = +28, Z = -22, 1F〜3F相当の高さ） ---
+      const gymX = 28, gymZ = -22, gymW = 20, gymD = 16, gymH = floorH * 3;
       addBox(gymW, 0.2, gymD, gymX, 0.1, gymZ, matFloorWood, false);
-      addFloorZone(gymX, gymZ, gymW, gymD, 0.2, '体育館');
+      addFloorZone(gymX, gymZ, gymW, gymD, 0.2, '体育館（1F〜3F吹き抜け）');
+
+      // 体育館の壁と実際の3D窓
       addWindowedWallZ(gymZ - gymD / 2, 0.2, gymH, gymX - gymW / 2, gymX + gymW / 2, 5, true);
       addWindowedWallZ(gymZ + gymD / 2, 0.2, gymH, gymX - gymW / 2, gymX + gymW / 2, 5, true);
-      addWindowedWallX(gymX - gymW / 2, 0.2, gymH, gymZ - gymD / 2, gymZ + gymD / 2, 3, true);
-      addWindowedWallX(gymX + gymW / 2, 0.2, gymH, gymZ - gymD / 2, gymZ + gymD / 2, 3, true);
-      addBox(gymW + 0.8, 0.5, gymD + 0.8, gymX, gymH + 0.4, gymZ, matRoof, false);
-      addSign('体育館', gymX, 3.8, gymZ - gymD / 2 - 0.1, Math.PI, '#0d224c', '舞川市立桜川小学校');
+      addWindowedWallX(gymX + gymW / 2, 0.2, gymH, gymZ - gymD / 2, gymZ + gymD / 2, 4, true);
+      // 校舎との接続側（西壁）は出入口を開口
+      addBox(0.3, gymH, 5.5, gymX - gymW / 2, gymH / 2, gymZ - 5.2, matWallExt, true);
+      addBox(0.3, gymH, 5.5, gymX - gymW / 2, gymH / 2, gymZ + 5.2, matWallExt, true);
+      addBox(0.3, gymH - 2.6, 5.0, gymX - gymW / 2, 2.6 + (gymH - 2.6) / 2, gymZ, matWallExt, true);
+      addBox(gymW + 0.8, 0.5, gymD + 0.8, gymX, gymH + 0.3, gymZ, matRoof, false);
+      addSign('体育館', gymX, 3.2, gymZ + gymD / 2 + 0.15, 0, '#0d224c', '舞川市立桜川小学校');
 
-      // --- 3. 操作・移動・スケジュール処理 ---
+      // --- 4. 操作・移動・スケジュール処理 ---
       let isPlaying = false;
-      let yaw = Math.PI; // 南（本館・昇降口方向）を向く
+      let yaw = 0; // 北（校舎・正面玄関方向）を向く
       let pitch = 0;
       let isDragging = false;
       let prevMouseX = 0;
@@ -661,8 +599,8 @@
       }, { passive: true });
       renderer.domElement.addEventListener('touchend', () => { isDragging = false; });
 
-      // 初期位置：本館前庭（本館・児童昇降口が見える位置）
-      const playerPos = new THREE.Vector3(0, 0, -2);
+      // 初期位置：正面玄関前庭（北の校舎・玄関を向く）
+      const playerPos = new THREE.Vector3(-8, 0, -6);
       const playerVel = new THREE.Vector3();
       const eyeHeight = 1.65;
       let canJump = false;
@@ -702,8 +640,8 @@
           dirLight.intensity = 0.45;
           weatherEl.textContent = '天候：雨（湿気でトイレ扉がしっかり閉まっている）';
         } else {
-          scene.background.setHex(0x8bbbe0);
-          scene.fog.color.setHex(0x8bbbe0);
+          scene.background.setHex(0x88bae0);
+          scene.fog.color.setHex(0x88bae0);
           dirLight.intensity = 1.15;
           weatherEl.textContent = '天候：晴れ（建付けが悪くトイレ扉が1/3半開き）';
         }
@@ -721,11 +659,11 @@
           overlay.style.display = 'flex';
           if (document.pointerLockElement) document.exitPointerLock();
         }
-        if (e.code === 'Digit1') { playerPos.set(4.3, 0.2, -18.5); playerVel.y = 0; }
-        if (e.code === 'Digit2') { playerPos.set(4.3, floorH + 0.2, -18.5); playerVel.y = 0; }
-        if (e.code === 'Digit3') { playerPos.set(4.3, floorH * 2 + 0.2, -18.5); playerVel.y = 0; }
-        if (e.code === 'KeyN') { playerPos.set(4.1, 0.2, 10.5); playerVel.y = 0; }
-        if (e.code === 'KeyG') { playerPos.set(0, 0.2, 37); playerVel.y = 0; }
+        if (e.code === 'Digit1') { playerPos.set(-8, 0.2, -18.5); playerVel.y = 0; }
+        if (e.code === 'Digit2') { playerPos.set(-8, floorH + 0.2, -18.5); playerVel.y = 0; }
+        if (e.code === 'Digit3') { playerPos.set(-8, floorH * 2 + 0.2, -18.5); playerVel.y = 0; }
+        if (e.code === 'KeyP') { playerPos.set(-1.1, 0.2, -23.5); playerVel.y = 0; }
+        if (e.code === 'KeyG') { playerPos.set(28, 0.2, -22); playerVel.y = 0; }
 
         if (e.code === 'KeyR') {
           isRaining = !isRaining;
@@ -743,7 +681,7 @@
 
       function getGroundHeight(x, y, z) {
         let bestY = 0;
-        let currentLoc = '校庭・敷地内';
+        let currentLoc = '運動場・校舎前';
         for (const f of floorBoxes) {
           if (x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ) {
             if (f.y <= y + 0.65 && f.y >= bestY) {
