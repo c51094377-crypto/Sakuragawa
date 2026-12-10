@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>桜川小学校警備シミュレーター (Prototype v10)</title>
+  <title>桜川小学校警備シミュレーター (Prototype v11)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
     body { overflow: hidden; background: #111; font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif; color: #fff; }
@@ -18,8 +18,8 @@
       display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
     }
     .panel {
-      background: rgba(12, 22, 42, 0.84);
-      border: 1px solid rgba(212, 175, 55, 0.65);
+      background: rgba(12, 22, 42, 0.86);
+      border: 1px solid rgba(212, 175, 55, 0.7);
       border-radius: 6px;
       padding: 10px 14px;
       backdrop-filter: blur(4px);
@@ -28,7 +28,7 @@
     .school-title { font-size: 15px; font-weight: bold; margin-top: 2px; }
     .location-badge {
       display: inline-block; margin-top: 6px; padding: 2px 8px;
-      background: rgba(212, 175, 55, 0.2); border: 1px solid #d4af37;
+      background: rgba(212, 175, 55, 0.22); border: 1px solid #d4af37;
       border-radius: 4px; font-size: 12px; color: #ffe699;
     }
 
@@ -40,8 +40,8 @@
     #crosshair {
       position: fixed; top: 50%; left: 50%;
       width: 6px; height: 6px; margin: -3px 0 0 -3px;
-      border-radius: 50%; background: rgba(255, 255, 255, 0.75);
-      box-shadow: 0 0 4px rgba(0,0,0,0.8);
+      border-radius: 50%; background: rgba(255, 255, 255, 0.8);
+      box-shadow: 0 0 4px rgba(0,0,0,0.85);
     }
 
     #waterTint {
@@ -61,7 +61,7 @@
       border: 1px solid rgba(255,255,255,0.3); font-family: monospace;
     }
     .flavor-toast {
-      max-width: 390px; font-size: 12px; line-height: 1.5;
+      max-width: 400px; font-size: 12px; line-height: 1.5;
       color: #f4f7fb; border-left: 3px solid #d4af37;
     }
 
@@ -95,8 +95,8 @@
       <div class="org-title">SAKURA-GAWA SECURITY SQUAD (S.S.S) / 桜川警備隊</div>
       <h1>桜川小学校警備シミュレーター</h1>
       <p>
-        舞台：舞川市立桜川小学校（トイレ・更衣室・大型体育館・遊泳プール版 v10）<br />
-        各階男女トイレ・プール更衣室・大型体育館・泳げる25mプール（鍵付き扉）を実装。<br />
+        舞台：舞川市立桜川小学校（2F/3F床貫通修正・精巧内装・大型体育館・遊泳プール版 v11）<br />
+        2F・3Fの窓側通路や全室を安全に歩行可能。各設備のディテールを強化。<br />
         マウス移動（またはドラッグ）＋WASDキーで移動します。
       </p>
       <button class="start-btn" id="startBtn">勤務・巡回を開始する</button>
@@ -128,7 +128,7 @@
         <kbd>R</kbd> 天候切替（晴れ/雨） ／ <kbd>T</kbd> 時間進行速度切替 ／ <kbd>Esc</kbd> ポーズ
       </div>
       <div class="panel flavor-toast" id="flavorNote">
-        【メモ】各階に男子トイレ・女子トイレあり。プール入口は鍵付きドア（Lキーで施錠/解錠）で、水槽に入ると泳げます。
+        【メモ】2F・3Fの窓側通路も床貫通せず歩けます。プールはLキーで鍵の施錠/解錠、水槽で水泳可能。
       </div>
     </div>
   </div>
@@ -144,7 +144,7 @@
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x88bae0);
-      scene.fog = new THREE.Fog(0x88bae0, 130, 380);
+      scene.fog = new THREE.Fog(0x88bae0, 140, 390);
 
       const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 560);
       camera.rotation.order = 'YXZ';
@@ -156,21 +156,97 @@
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       document.body.appendChild(renderer.domElement);
 
-      const hemiLight = new THREE.HemisphereLight(0xffffff, 0x607058, 0.95);
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0x607058, 0.98);
       scene.add(hemiLight);
 
-      const dirLight = new THREE.DirectionalLight(0xfff7e8, 1.15);
+      const dirLight = new THREE.DirectionalLight(0xfff7e8, 1.18);
       dirLight.position.set(45, 95, 55);
       dirLight.castShadow = true;
       dirLight.shadow.mapSize.set(2048, 2048);
       dirLight.shadow.camera.near = 10;
       dirLight.shadow.camera.far = 300;
-      const d = 125;
+      const d = 130;
       dirLight.shadow.camera.left = -d;
       dirLight.shadow.camera.right = d;
       dirLight.shadow.camera.top = d;
       dirLight.shadow.camera.bottom = -d;
       scene.add(dirLight);
+
+      // --- プロシージャルテクスチャ生成 ---
+      function createWoodFloorTexture(baseHex = '#b68757', lineHex = '#8c6239', plankCount = 14) {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, 512, 512);
+        const plankH = 512 / plankCount;
+        for (let i = 0; i < plankCount; i++) {
+          const y = i * plankH;
+          const shade = ((i * 37) % 13) - 6;
+          ctx.fillStyle = shade > 0 ? 'rgba(255,245,225,0.06)' : 'rgba(30,18,5,0.07)';
+          ctx.fillRect(0, y, 512, plankH);
+          ctx.strokeStyle = lineHex;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(512, y);
+          ctx.stroke();
+
+          const jointX = ((i * 173 + 90) % 440) + 36;
+          ctx.beginPath();
+          ctx.moveTo(jointX, y);
+          ctx.lineTo(jointX, y + plankH);
+          ctx.stroke();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(8, 2);
+        return tex;
+      }
+
+      function createTileTexture(bgHex = '#cbd5e1', lineHex = '#94a3b8', cols = 8, rows = 8) {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = bgHex;
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = lineHex;
+        ctx.lineWidth = 3;
+        for (let i = 0; i <= cols; i++) {
+          const x = (512 / cols) * i;
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke();
+        }
+        for (let j = 0; j <= rows; j++) {
+          const y = (512 / rows) * j;
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(4, 4);
+        return tex;
+      }
+
+      function createBlackboardTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 192;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#193b26';
+        ctx.fillRect(0, 0, 512, 192);
+        ctx.fillStyle = 'rgba(248, 250, 252, 0.35)';
+        ctx.fillRect(24, 154, 464, 14);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.font = 'bold 28px "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif';
+        ctx.fillText('日直：桜川 太郎 ／ 今日のめあて：安全第一', 38, 62);
+        ctx.font = '20px sans-serif';
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.75)';
+        ctx.fillText('・廊下は走らない ・戸締まり確認', 46, 108);
+        return new THREE.CanvasTexture(c);
+      }
 
       function createSignTexture(text, bgColor = '#1e325c', textColor = '#ffffff', subText = '') {
         const canvas = document.createElement('canvas');
@@ -197,6 +273,11 @@
         return new THREE.CanvasTexture(canvas);
       }
 
+      const woodTex = createWoodFloorTexture();
+      const tileTex = createTileTexture('#d4dae2', '#9aa5b4', 8, 8);
+      const toiletTileTex = createTileTexture('#cbe4f2', '#8dbad4', 6, 6);
+      const boardTex = createBlackboardTexture();
+
       // --- マテリアル定義 ---
       const matGround = new THREE.MeshStandardMaterial({ color: 0xc9af82, roughness: 0.95 });
       const matAsphalt = new THREE.MeshStandardMaterial({ color: 0x434850, roughness: 0.88 });
@@ -204,18 +285,19 @@
       const matGrass = new THREE.MeshStandardMaterial({ color: 0x5d7f47, roughness: 0.95 });
       const matWallExt = new THREE.MeshStandardMaterial({ color: 0xe6e1d6, roughness: 0.82 });
       const matWallInt = new THREE.MeshStandardMaterial({ color: 0xf6f4ee, roughness: 0.85 });
-      const matFloorWood = new THREE.MeshStandardMaterial({ color: 0xb68757, roughness: 0.68 });
-      const matFloorTile = new THREE.MeshStandardMaterial({ color: 0xd0d6dd, roughness: 0.6 });
-      const matToiletTile = new THREE.MeshStandardMaterial({ color: 0xb9d6e8, roughness: 0.5 });
+      const matFloorWood = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.65 });
+      const matFloorTile = new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.58 });
+      const matToiletTile = new THREE.MeshStandardMaterial({ map: toiletTileTex, roughness: 0.48 });
       const matRoof = new THREE.MeshStandardMaterial({ color: 0x626c78, roughness: 0.72 });
-      const matDoor = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.58 });
-      const matDeskTop = new THREE.MeshStandardMaterial({ color: 0xc99c6b, roughness: 0.55 });
-      const matMetalDark = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.45, metalness: 0.4 });
-      const matSash = new THREE.MeshStandardMaterial({ color: 0x7c8690, roughness: 0.38, metalness: 0.25 });
+      const matDoor = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.55 });
+      const matDeskTop = new THREE.MeshStandardMaterial({ color: 0xc99c6b, roughness: 0.52 });
+      const matMetalDark = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.42, metalness: 0.45 });
+      const matChrome = new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.22, metalness: 0.85 });
+      const matSash = new THREE.MeshStandardMaterial({ color: 0x7c8690, roughness: 0.35, metalness: 0.3 });
       const matGlass = new THREE.MeshPhysicalMaterial({
         color: 0xb8e2f8,
         transparent: true,
-        opacity: 0.28,
+        opacity: 0.26,
         roughness: 0.08,
         metalness: 0.05,
         depthWrite: false
@@ -227,7 +309,7 @@
         roughness: 0.12,
         metalness: 0.05
       });
-      const matPoolBottom = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.4 });
+      const matPoolBottom = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.38 });
       const matTrunk = new THREE.MeshStandardMaterial({ color: 0x5c4028, roughness: 0.9 });
       const matLeaves = new THREE.MeshStandardMaterial({ color: 0x3f6e38, roughness: 0.85 });
 
@@ -237,11 +319,11 @@
       const animatedDoors = [];
       const waterZones = [];
 
-      function addFloorZone(x, z, w, d, y, name) {
+      function addFloorZone(x, z, w, d, y, name, floorLevel = 1) {
         floorBoxes.push({
           minX: x - w / 2, maxX: x + w / 2,
           minZ: z - d / 2, maxZ: z + d / 2,
-          y, name
+          y, name, floorLevel
         });
       }
 
@@ -263,13 +345,13 @@
         winGroup.position.set(x, y, z);
         winGroup.rotation.y = rotY;
 
-        const frameThick = 0.055;
-        const frameDepth = 0.15;
+        const frameThick = 0.06;
+        const frameDepth = 0.16;
 
         const topBar = new THREE.Mesh(new THREE.BoxGeometry(width, frameThick, frameDepth), matSash);
         topBar.position.set(0, height / 2 - frameThick / 2, 0);
-        const botBar = new THREE.Mesh(new THREE.BoxGeometry(width, frameThick, frameDepth), matSash);
-        botBar.position.set(0, -height / 2 + frameThick / 2, 0);
+        const botBar = new THREE.Mesh(new THREE.BoxGeometry(width, frameThick * 1.2, frameDepth + 0.04), matSash);
+        botBar.position.set(0, -height / 2 + frameThick / 2, 0.02);
         const leftBar = new THREE.Mesh(new THREE.BoxGeometry(frameThick, height, frameDepth), matSash);
         leftBar.position.set(-width / 2 + frameThick / 2, 0, 0);
         const rightBar = new THREE.Mesh(new THREE.BoxGeometry(frameThick, height, frameDepth), matSash);
@@ -278,14 +360,17 @@
 
         for (let i = 1; i < panes; i++) {
           const px = -width / 2 + (width / panes) * i;
-          const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.035, height - frameThick * 2, 0.08), matSash);
+          const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.038, height - frameThick * 2, 0.09), matSash);
           vBar.position.set(px, 0, 0);
           winGroup.add(vBar);
         }
 
-        const hBar = new THREE.Mesh(new THREE.BoxGeometry(width - frameThick * 2, 0.035, 0.08), matSash);
-        hBar.position.set(0, 0.06, 0);
-        winGroup.add(hBar);
+        const hBar = new THREE.Mesh(new THREE.BoxGeometry(width - frameThick * 2, 0.038, 0.09), matSash);
+        hBar.position.set(0, 0.05, 0);
+        // クレセント錠ディテール
+        const latch = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.05), matChrome);
+        latch.position.set(0, 0.05, 0.06);
+        winGroup.add(hBar, latch);
 
         const glass = new THREE.Mesh(new THREE.BoxGeometry(width - frameThick * 2, height - frameThick * 2, 0.015), matGlass);
         winGroup.add(glass);
@@ -293,18 +378,17 @@
         scene.add(winGroup);
       }
 
-      // isSliding: true=引き戸, false=開き戸 / locked: 鍵付きドアかどうか
       function addDoorUnit(x, baseY, z, width = 1.2, height = 2.15, rotY = 0, hasGlass = false, hingeSide = -1, isSliding = true, locked = false, doorName = 'ドア') {
         const doorGroup = new THREE.Group();
         doorGroup.position.set(x, baseY, z);
         doorGroup.rotation.y = rotY;
 
-        const frameThick = 0.06;
-        const leftFrame = new THREE.Mesh(new THREE.BoxGeometry(frameThick, height, 0.18), matSash);
+        const frameThick = 0.065;
+        const leftFrame = new THREE.Mesh(new THREE.BoxGeometry(frameThick, height, 0.2), matSash);
         leftFrame.position.set(-width / 2 + frameThick / 2, height / 2, 0);
-        const rightFrame = new THREE.Mesh(new THREE.BoxGeometry(frameThick, height, 0.18), matSash);
+        const rightFrame = new THREE.Mesh(new THREE.BoxGeometry(frameThick, height, 0.2), matSash);
         rightFrame.position.set(width / 2 - frameThick / 2, height / 2, 0);
-        const topFrame = new THREE.Mesh(new THREE.BoxGeometry(width, frameThick, 0.18), matSash);
+        const topFrame = new THREE.Mesh(new THREE.BoxGeometry(width, frameThick, 0.2), matSash);
         topFrame.position.set(0, height - frameThick / 2, 0);
         doorGroup.add(leftFrame, rightFrame, topFrame);
 
@@ -314,7 +398,7 @@
         const hingePivot = new THREE.Group();
         if (isSliding) {
           hingePivot.position.set(0, 0, 0.05);
-          const rail = new THREE.Mesh(new THREE.BoxGeometry(width * 2.0, 0.04, 0.06), matSash);
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(width * 2.0, 0.045, 0.07), matChrome);
           rail.position.set(hingeSide * (width * 0.45), height + 0.02, 0.05);
           doorGroup.add(rail);
         } else {
@@ -322,33 +406,32 @@
         }
         doorGroup.add(hingePivot);
 
-        const leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW, leafH, 0.065), hasGlass ? matGlass : matDoor);
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW, leafH, 0.07), hasGlass ? matGlass : matDoor);
         leaf.position.set(isSliding ? 0 : -hingeSide * (leafW / 2), leafH / 2, 0);
         leaf.castShadow = true;
         hingePivot.add(leaf);
 
         let lockIndicator = null;
         if (isSliding) {
-          const edgeL = new THREE.Mesh(new THREE.BoxGeometry(0.06, leafH, 0.075), matSash);
-          edgeL.position.set(-leafW / 2 + 0.03, leafH / 2, 0);
-          const edgeR = new THREE.Mesh(new THREE.BoxGeometry(0.06, leafH, 0.075), matSash);
-          edgeR.position.set(leafW / 2 - 0.03, leafH / 2, 0);
-          const winGlass = new THREE.Mesh(new THREE.BoxGeometry(leafW * 0.62, leafH * 0.48, 0.072), matGlass);
+          const edgeL = new THREE.Mesh(new THREE.BoxGeometry(0.065, leafH, 0.08), matSash);
+          edgeL.position.set(-leafW / 2 + 0.032, leafH / 2, 0);
+          const edgeR = new THREE.Mesh(new THREE.BoxGeometry(0.065, leafH, 0.08), matSash);
+          edgeR.position.set(leafW / 2 - 0.032, leafH / 2, 0);
+          const winGlass = new THREE.Mesh(new THREE.BoxGeometry(leafW * 0.62, leafH * 0.48, 0.078), matGlass);
           winGlass.position.set(0, leafH * 0.66, 0);
-          const grip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.24, 0.09), matMetalDark);
+          const grip = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.26, 0.1), matChrome);
           grip.position.set(-hingeSide * (leafW * 0.36), leafH * 0.46, 0.01);
           hingePivot.add(edgeL, edgeR, winGlass, grip);
         } else {
           if (hasGlass) {
-            const midBar = new THREE.Mesh(new THREE.BoxGeometry(leafW, 0.04, 0.09), matSash);
+            const midBar = new THREE.Mesh(new THREE.BoxGeometry(leafW, 0.045, 0.095), matSash);
             midBar.position.set(-hingeSide * (leafW / 2), leafH * 0.45, 0);
-            const pullBar = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.55, 0.14), matSash);
+            const pullBar = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.58, 0.14), matChrome);
             pullBar.position.set(-hingeSide * (leafW * 0.65), leafH * 0.45, 0.04);
             hingePivot.add(midBar, pullBar);
           }
-          // 錠前インジケータ（赤＝施錠中、緑＝解錠済）
           lockIndicator = new THREE.Mesh(
-            new THREE.BoxGeometry(0.14, 0.22, 0.12),
+            new THREE.BoxGeometry(0.15, 0.22, 0.12),
             new THREE.MeshBasicMaterial({ color: locked ? 0xef4444 : 0x22c55e })
           );
           lockIndicator.position.set(-hingeSide * (leafW * 0.8), leafH * 0.48, 0);
@@ -466,7 +549,9 @@
         const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.85, 0.05), matDoor);
         doorMesh.position.set(0.375, 0.925, 0);
         doorMesh.castShadow = true;
-        pivot.add(doorMesh);
+        const knob = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.12, 0.09), matChrome);
+        knob.position.set(0.66, 0.95, 0);
+        pivot.add(doorMesh, knob);
         scene.add(pivot);
         toiletDoors.push({ pivot, baseRotY, label });
       }
@@ -480,14 +565,16 @@
       }
 
       function addStudentDeskSet(x, baseY, z) {
-        addBox(0.65, 0.04, 0.45, x, baseY + 0.70, z, matDeskTop, false);
-        addBox(0.58, 0.03, 0.38, x, baseY + 0.56, z, matMetalDark, false);
-        addBox(0.04, 0.70, 0.04, x - 0.28, baseY + 0.35, z - 0.18, matMetalDark, false);
-        addBox(0.04, 0.70, 0.04, x + 0.28, baseY + 0.35, z - 0.18, matMetalDark, false);
-        addBox(0.04, 0.70, 0.04, x - 0.28, baseY + 0.35, z + 0.18, matMetalDark, false);
-        addBox(0.04, 0.70, 0.04, x + 0.28, baseY + 0.35, z + 0.18, matMetalDark, false);
-        addBox(0.38, 0.03, 0.36, x, baseY + 0.40, z + 0.34, matDeskTop, false);
-        addBox(0.38, 0.24, 0.03, x, baseY + 0.64, z + 0.50, matDeskTop, false);
+        // 天板・エッジ・中棚・4本脚
+        addBox(0.66, 0.04, 0.46, x, baseY + 0.70, z, matDeskTop, false);
+        addBox(0.60, 0.03, 0.38, x, baseY + 0.56, z, matMetalDark, false);
+        addBox(0.035, 0.70, 0.035, x - 0.28, baseY + 0.35, z - 0.18, matMetalDark, false);
+        addBox(0.035, 0.70, 0.035, x + 0.28, baseY + 0.35, z - 0.18, matMetalDark, false);
+        addBox(0.035, 0.70, 0.035, x - 0.28, baseY + 0.35, z + 0.18, matMetalDark, false);
+        addBox(0.035, 0.70, 0.035, x + 0.28, baseY + 0.35, z + 0.18, matMetalDark, false);
+        // 椅子（座面・背もたれ・4脚・横桟）
+        addBox(0.39, 0.035, 0.37, x, baseY + 0.40, z + 0.34, matDeskTop, false);
+        addBox(0.39, 0.24, 0.035, x, baseY + 0.64, z + 0.50, matDeskTop, false);
         addBox(0.03, 0.40, 0.03, x - 0.16, baseY + 0.20, z + 0.20, matMetalDark, false);
         addBox(0.03, 0.40, 0.03, x + 0.16, baseY + 0.20, z + 0.20, matMetalDark, false);
         addBox(0.03, 0.74, 0.03, x - 0.16, baseY + 0.37, z + 0.50, matMetalDark, false);
@@ -510,14 +597,12 @@
         scene.add(m);
       }
 
-      // 正面玄関前アスファルト広場
       addBox(96, 0.12, 22, -4, 0.01, -13, matAsphalt, false, false);
-      addFloorZone(-4, -13, 96, 22, 0.06, '校舎前・正面玄関前庭');
+      addFloorZone(-4, -13, 96, 22, 0.06, '校舎前・正面玄関前庭', 1);
 
-      // 校庭（運動場）
       const fieldX = -8, fieldZ = 35, fieldW = 86, fieldD = 72;
       addBox(fieldW, 0.1, fieldD, fieldX, 0, fieldZ, matGround, false, false);
-      addFloorZone(fieldX, fieldZ, fieldW, fieldD, 0, '校庭（運動場）');
+      addFloorZone(fieldX, fieldZ, fieldW, fieldD, 0, '校庭（運動場）', 1);
 
       const trackOuter = new THREE.Mesh(
         new THREE.RingGeometry(24, 24.45, 64),
@@ -539,11 +624,11 @@
 
       [-37, 21].forEach((gx) => {
         const dir = gx < 0 ? 1 : -1;
-        addBox(0.12, 2.2, 0.12, gx, 1.1, fieldZ - 2.6, matSash, true);
-        addBox(0.12, 2.2, 0.12, gx, 1.1, fieldZ + 2.6, matSash, true);
-        addBox(0.12, 0.12, 5.32, gx, 2.2, fieldZ, matSash, true);
-        addBox(1.4, 0.1, 0.1, gx - dir * 0.7, 0.05, fieldZ - 2.6, matSash, false);
-        addBox(1.4, 0.1, 0.1, gx - dir * 0.7, 0.05, fieldZ + 2.6, matSash, false);
+        addBox(0.12, 2.2, 0.12, gx, 1.1, fieldZ - 2.6, matChrome, true);
+        addBox(0.12, 2.2, 0.12, gx, 1.1, fieldZ + 2.6, matChrome, true);
+        addBox(0.12, 0.12, 5.32, gx, 2.2, fieldZ, matChrome, true);
+        addBox(1.4, 0.1, 0.1, gx - dir * 0.7, 0.05, fieldZ - 2.6, matChrome, false);
+        addBox(1.4, 0.1, 0.1, gx - dir * 0.7, 0.05, fieldZ + 2.6, matChrome, false);
       });
 
       addBox(2.6, 0.65, 1.8, -8, 0.325, 2.5, matConcrete, true);
@@ -555,7 +640,7 @@
         const bh = 1.2 + i * 0.3;
         addBox(0.08, bh, 0.08, bx, bh / 2, bz, matMetalDark, true);
         addBox(0.08, bh, 0.08, bx, bh / 2, bz + 2.4, matMetalDark, true);
-        addBox(0.06, 0.06, 2.4, bx, bh, bz + 1.2, matSash, false);
+        addBox(0.06, 0.06, 2.4, bx, bh, bz + 1.2, matChrome, false);
       }
       addSign('鉄棒・校庭遊具', -44, 1.8, 13.5, Math.PI / 2, '#1e325c');
 
@@ -567,24 +652,18 @@
       const waterMinZ = waterZ - waterD / 2;
       const waterMaxZ = waterZ + waterD / 2;
 
-      // プールサイド床（水槽の周囲4辺を囲うコンクリート床、水槽部分は深く掘る）
-      // 北側プールサイド
       addBox(poolAreaW, 0.25, waterMinZ - (poolAreaZ - poolAreaD / 2), poolAreaX, 0.125, (poolAreaZ - poolAreaD / 2 + waterMinZ) / 2, matFloorTile, false);
-      addFloorZone(poolAreaX, (poolAreaZ - poolAreaD / 2 + waterMinZ) / 2, poolAreaW, waterMinZ - (poolAreaZ - poolAreaD / 2), 0.25, '25mプール・プールサイド');
-      // 南側プールサイド
+      addFloorZone(poolAreaX, (poolAreaZ - poolAreaD / 2 + waterMinZ) / 2, poolAreaW, waterMinZ - (poolAreaZ - poolAreaD / 2), 0.25, '25mプール・プールサイド', 1);
       addBox(poolAreaW, 0.25, (poolAreaZ + poolAreaD / 2) - waterMaxZ, poolAreaX, 0.125, (waterMaxZ + poolAreaZ + poolAreaD / 2) / 2, matFloorTile, false);
-      addFloorZone(poolAreaX, (waterMaxZ + poolAreaZ + poolAreaD / 2) / 2, poolAreaW, (poolAreaZ + poolAreaD / 2) - waterMaxZ, 0.25, '25mプール・プールサイド');
-      // 西側プールサイド
+      addFloorZone(poolAreaX, (waterMaxZ + poolAreaZ + poolAreaD / 2) / 2, poolAreaW, (poolAreaZ + poolAreaD / 2) - waterMaxZ, 0.25, '25mプール・プールサイド', 1);
       const sideW = (poolAreaW - waterW) / 2;
       addBox(sideW, 0.25, waterD, poolAreaX - waterW / 2 - sideW / 2, 0.125, waterZ, matFloorTile, false);
-      addFloorZone(poolAreaX - waterW / 2 - sideW / 2, waterZ, sideW, waterD, 0.25, '25mプール・プールサイド');
-      // 東側プールサイド
+      addFloorZone(poolAreaX - waterW / 2 - sideW / 2, waterZ, sideW, waterD, 0.25, '25mプール・プールサイド', 1);
       addBox(sideW, 0.25, waterD, poolAreaX + waterW / 2 + sideW / 2, 0.125, waterZ, matFloorTile, false);
-      addFloorZone(poolAreaX + waterW / 2 + sideW / 2, waterZ, sideW, waterD, 0.25, '25mプール・プールサイド');
+      addFloorZone(poolAreaX + waterW / 2 + sideW / 2, waterZ, sideW, waterD, 0.25, '25mプール・プールサイド', 1);
 
-      // プール水槽（底面 y = -1.1m、水面 y = 0.15m で実際に泳げる！）
       addBox(waterW, 0.2, waterD, poolAreaX, -1.2, waterZ, matPoolBottom, false, false);
-      addFloorZone(poolAreaX, waterZ, waterW, waterD, -1.1, '25mプール（遊泳中）');
+      addFloorZone(poolAreaX, waterZ, waterW, waterD, -1.1, '25mプール（遊泳中）', 1);
       waterZones.push({
         minX: waterMinX, maxX: waterMaxX,
         minZ: waterMinZ, maxZ: waterMaxZ,
@@ -592,22 +671,23 @@
         bottomY: -1.1
       });
 
-      // 半透明水面メッシュ
       const waterSurfaceMesh = new THREE.Mesh(new THREE.BoxGeometry(waterW, 0.04, waterD), matPoolWater);
       waterSurfaceMesh.position.set(poolAreaX, 0.15, waterZ);
       scene.add(waterSurfaceMesh);
 
-      // コースロープ（5本・6コース）＆スタート台（6台）
       for (let c = 1; c <= 5; c++) {
         const rx = poolAreaX - waterW / 2 + (waterW / 6) * c;
         addBox(0.08, 0.08, waterD - 0.4, rx, 0.17, waterZ, new THREE.MeshBasicMaterial({ color: 0xffd166 }), false, false);
+        for (let f = -11; f <= 11; f += 2) {
+          addBox(0.14, 0.14, 0.22, rx, 0.18, waterZ + f, new THREE.MeshBasicMaterial({ color: c % 2 === 0 ? 0xef4444 : 0xfacc15 }), false, false);
+        }
       }
       for (let c = 0; c < 6; c++) {
         const sx = poolAreaX - waterW / 2 + (waterW / 6) * (c + 0.5);
         addBox(0.65, 0.35, 0.65, sx, 0.42, waterMinZ - 0.35, matConcrete, true);
+        addBox(0.55, 0.05, 0.55, sx, 0.61, waterMinZ - 0.35, matChrome, false);
       }
 
-      // プール外周のしっかりした壁（高さ2.4m・厚さ0.32m）＆鍵付きドア
       const pWallH = 2.4;
       const pWallT = 0.32;
       const pWestX = poolAreaX - poolAreaW / 2;
@@ -615,12 +695,10 @@
       const pNorthZ = poolAreaZ - poolAreaD / 2;
       const pSouthZ = poolAreaZ + poolAreaD / 2;
 
-      // 北・南・東の外壁
       addBox(poolAreaW + pWallT, pWallH, pWallT, poolAreaX, pWallH / 2, pNorthZ, matWallExt, true);
       addBox(poolAreaW + pWallT, pWallH, pWallT, poolAreaX, pWallH / 2, pSouthZ, matWallExt, true);
       addBox(pWallT, pWallH, poolAreaD + pWallT, pEastX, pWallH / 2, poolAreaZ, matWallExt, true);
 
-      // 西側外壁（ドア周りもしっかり壁＋ドア上部垂れ壁＋鍵付きドア）
       const gateZ = poolAreaZ + 4.0;
       const gateW = 1.3;
       const northSegLen = (gateZ - gateW / 2) - pNorthZ;
@@ -629,20 +707,17 @@
       addBox(pWallT, pWallH, southSegLen, pWestX, pWallH / 2, pSouthZ - southSegLen / 2, matWallExt, true);
       addBox(pWallT, pWallH - 2.15, gateW, pWestX, 2.15 + (pWallH - 2.15) / 2, gateZ, matWallExt, true);
 
-      // プール鍵付きドア（初期状態：施錠中 locked = true、Lキーで施錠/解錠）
       addDoorUnit(pWestX, 0.25, gateZ, gateW, 2.15, Math.PI / 2, false, -1, false, true, '25mプール出入口');
       addSign('25mプール入口（鍵付き）', pWestX - 0.2, 2.55, gateZ, -Math.PI / 2, '#7f1d1d', 'Lキーで施錠 / 解錠');
 
-      // --- 男女更衣室（プール北側エリア・実際に中に入れる2部屋構造） ---
+      // --- 男女更衣室（精巧内装：ロッカー扉・ベンチ脚・シャワーヘッド） ---
       const chZ = pNorthZ + 2.6;
       const chD = 4.6;
       const chWallZ = pNorthZ + chD;
-      // 仕切り壁（中央・東西）
       addBox(0.24, pWallH, chD, poolAreaX, pWallH / 2, chZ, matWallInt, true);
       addBox(0.24, pWallH, chD, poolAreaX - 8.5, pWallH / 2, chZ, matWallInt, true);
       addBox(0.24, pWallH, chD, poolAreaX + 8.5, pWallH / 2, chZ, matWallInt, true);
 
-      // 男子更衣室（西側）・女子更衣室（東側）の南側壁＋引き戸
       [
         { cx: poolAreaX - 4.25, name: '男子更衣室', bg: '#1e3a8a' },
         { cx: poolAreaX + 4.25, name: '女子更衣室', bg: '#831843' }
@@ -654,24 +729,32 @@
         addBox(dW, pWallH - 2.15, 0.24, dX, 2.15 + (pWallH - 2.15) / 2, chWallZ, matWallExt, true);
         addDoorUnit(dX, 0.25, chWallZ, dW, 2.15, 0, false, -1, true, false, ch.name);
         addSign(ch.name, dX + 1.2, 2.15, chWallZ + 0.16, 0, ch.bg);
-        addFloorZone(ch.cx, chZ, 8.2, chD, 0.25, ch.name);
+        addFloorZone(ch.cx, chZ, 8.2, chD, 0.25, ch.name, 1);
 
-        // 更衣室内装：ロッカー列＋木製ベンチ＋シャワーブース
+        // ロッカー群＋縦ライン＋取っ手
         addBox(4.8, 1.75, 0.5, ch.cx - 1.2, 0.25 + 0.875, pNorthZ + 0.55, matSash, true);
-        addBox(3.6, 0.42, 0.55, ch.cx - 1.0, 0.25 + 0.21, chZ + 0.2, matDeskTop, true);
+        for (let l = 0; l < 8; l++) {
+          const lx = ch.cx - 3.3 + l * 0.6;
+          addBox(0.02, 1.65, 0.03, lx, 0.25 + 0.88, pNorthZ + 0.81, matMetalDark, false);
+          addBox(0.03, 0.12, 0.04, lx + 0.45, 0.25 + 0.95, pNorthZ + 0.82, matChrome, false);
+        }
+        // ベンチ座面＋4脚
+        addBox(3.6, 0.06, 0.55, ch.cx - 1.0, 0.25 + 0.42, chZ + 0.2, matDeskTop, true);
+        addBox(0.06, 0.40, 0.50, ch.cx - 2.6, 0.25 + 0.20, chZ + 0.2, matMetalDark, false);
+        addBox(0.06, 0.40, 0.50, ch.cx + 0.6, 0.25 + 0.20, chZ + 0.2, matMetalDark, false);
+        // シャワーブース＋シャワーヘッド
         addBox(1.8, 2.0, 1.6, ch.cx + 2.9, 0.25 + 1.0, pNorthZ + 1.1, matToiletTile, true);
+        addBox(0.14, 0.06, 0.14, ch.cx + 2.9, 0.25 + 1.85, pNorthZ + 1.4, matChrome, false);
       });
-      // 更衣室屋根
       addBox(17.4, 0.28, chD + 0.4, poolAreaX, pWallH + 0.14, chZ, matRoof, false);
 
-      // 校庭周囲の植樹
       addTree(-48, -4, 1.15);
       addTree(52, -4, 1.15);
       addTree(-48, 66, 1.25);
       addTree(52, 66, 1.25);
       addTree(0, 70, 1.2);
 
-      // --- 3. 校舎（1F〜3F・Z = -22, 幅64, 奥行13 に拡張して男女トイレを各階に配置） ---
+      // --- 3. 校舎（1F〜3F・Z = -22, 幅64, 奥行13） ---
       const floorH = 3.6;
       const wingW = 64;
       const wingD = 13;
@@ -701,9 +784,8 @@
         if (floorNum === 1) {
           addBox(wingW, 0.2, wingD, wingX, baseY - 0.04, wingZ, matFloorWood, false);
           addBox(wingW + 0.6, 0.22, wingD + 0.6, wingX, baseY - 0.12, wingZ, matConcrete, false);
-          addFloorZone(wingX, hallCenterZ, wingW, hallD, baseY, `${floorNum}F 廊下`);
+          addFloorZone(wingX, hallCenterZ, wingW, hallD, baseY, `${floorNum}F 廊下`, floorNum);
         } else {
-          // 2F・3Fの床スラブは吹き抜け開口のみくり抜き、床判定ゾーンは全廊下にしっかり設定してすり抜けを完全防止
           const leftW = holeX0 - wingX0;
           const rightW = wingX1 - holeX1;
           const northD = holeZ0 - wingZ0;
@@ -711,18 +793,23 @@
 
           addBox(leftW, 0.2, wingD, wingX0 + leftW / 2, baseY - 0.04, wingZ, matFloorWood, false);
           addBox(leftW + 0.3, 0.22, wingD + 0.6, wingX0 + leftW / 2 - 0.15, baseY - 0.12, wingZ, matConcrete, false);
-          addFloorZone(wingX0 + leftW / 2, hallCenterZ, leftW + 0.4, hallD, baseY, `${floorNum}F 廊下`);
+          addFloorZone(wingX0 + leftW / 2, hallCenterZ, leftW + 0.6, hallD + 0.4, baseY, `${floorNum}F 廊下`, floorNum);
 
           addBox(rightW, 0.2, wingD, holeX1 + rightW / 2, baseY - 0.04, wingZ, matFloorWood, false);
           addBox(rightW + 0.3, 0.22, wingD + 0.6, holeX1 + rightW / 2 + 0.15, baseY - 0.12, wingZ, matConcrete, false);
-          addFloorZone(holeX1 + rightW / 2, hallCenterZ, rightW + 0.4, hallD, baseY, `${floorNum}F 廊下`);
+          addFloorZone(holeX1 + rightW / 2, hallCenterZ, rightW + 0.6, hallD + 0.4, baseY, `${floorNum}F 廊下`, floorNum);
 
           addBox(stairOpeningW, 0.2, northD, stairHubX, baseY - 0.04, wingZ0 + northD / 2, matFloorWood, false);
           addBox(stairOpeningW, 0.22, northD + 0.3, stairHubX, baseY - 0.12, wingZ0 + northD / 2 - 0.15, matConcrete, false);
 
           addBox(stairOpeningW, 0.2, southD, stairHubX, baseY - 0.04, holeZ1 + southD / 2, matFloorWood, false);
           addBox(stairOpeningW, 0.22, southD + 0.3, stairHubX, baseY - 0.12, holeZ1 + southD / 2 + 0.15, matConcrete, false);
-          addFloorZone(stairHubX, holeZ1 + southD / 2, stairOpeningW + 0.4, southD + 0.3, baseY, `${floorNum}F 廊下`);
+          addFloorZone(stairHubX, holeZ1 + southD / 2, stairOpeningW + 0.6, southD + 0.4, baseY, `${floorNum}F 廊下`, floorNum);
+        }
+
+        // 廊下天井照明パネル（ディテール強化）
+        for (let lx = wingX0 + 4; lx <= wingX1 - 4; lx += 8) {
+          addBox(1.2, 0.04, 0.35, lx, baseY + floorH - 0.04, hallCenterZ, new THREE.MeshBasicMaterial({ color: 0xfef9c3 }), false, false);
         }
 
         addWindowedWallX(wingX0, baseY, floorH, wingZ0, wingZ1, 2, true);
@@ -739,7 +826,7 @@
           const rx = wingX0 + segW * (idx + 0.5);
           const x0 = wingX0 + segW * idx;
           const x1 = x0 + segW;
-          addFloorZone(rx, roomCenterZ, segW + 0.2, roomD + 0.4, baseY, `${floorNum}F ${room.name}`);
+          addFloorZone(rx, roomCenterZ, segW + 0.4, roomD + 0.6, baseY, `${floorNum}F ${room.name}`, floorNum);
 
           if (idx > 0) {
             addBox(0.2, floorH, roomD, x0, baseY + floorH / 2, roomCenterZ, matWallInt);
@@ -765,12 +852,17 @@
           addDoorUnit(doorX, baseY, hallWallZ, doorW, 2.2, 0, false, -1, true, false, room.name);
           addSign(room.name, doorX + 0.95, baseY + 2.28, hallWallZ + 0.13, 0, signBg, room.sub || '');
 
-          // --- 各部屋ごとの詳細な内装作り込み ---
           if (room.type === 'classroom') {
-            addBox(3.6, 1.2, 0.08, rx, baseY + 1.55, wingZ0 + 0.22, new THREE.MeshStandardMaterial({ color: 0x1b4328 }), false);
-            addBox(3.7, 0.06, 0.14, rx, baseY + 0.94, wingZ0 + 0.25, matDeskTop, false);
+            // 黒板（テクスチャ付き）・木枠・チョーク受け・教壇・教卓
+            const boardMesh = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.2, 0.08), new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.75 }));
+            boardMesh.position.set(rx, baseY + 1.55, wingZ0 + 0.22);
+            scene.add(boardMesh);
+            addBox(3.72, 0.06, 0.15, rx, baseY + 0.94, wingZ0 + 0.25, matDeskTop, false);
             addBox(2.6, 0.12, 1.0, rx, baseY + 0.06, wingZ0 + 0.95, matFloorWood, false);
             addBox(1.05, 0.78, 0.62, rx, baseY + 0.51, wingZ0 + 1.05, matDeskTop, true);
+            // 壁掛け時計
+            addBox(0.32, 0.32, 0.06, rx, baseY + 2.45, wingZ0 + 0.18, matWallInt, false);
+
             for (let row = 0; row < 3; row++) {
               for (let col = 0; col < 4; col++) {
                 const dx = rx - 2.1 + col * 1.4;
@@ -778,9 +870,11 @@
                 addStudentDeskSet(dx, baseY, dz);
               }
             }
-            // 棚（ランドセルロッカー）はドア（doorX）と反対側の壁際に配置し、出入口を絶対に塞がない！
             const lockerX = (doorX < rx) ? x1 - 1.5 : x0 + 1.5;
             addBox(2.2, 1.15, 0.42, lockerX, baseY + 0.575, hallWallZ - 0.35, matDeskTop, true);
+            for (let k = 0; k < 4; k++) {
+              addBox(0.52, 0.02, 0.44, lockerX - 0.8 + k * 0.53, baseY + 0.62, hallWallZ - 0.35, matDoor, false);
+            }
           } else if (room.type === 'security') {
             addBox(3.2, 0.78, 0.9, rx - 0.3, baseY + 0.39, wingZ0 + 1.35, matMetalDark, true);
             for (let m = 0; m < 4; m++) {
@@ -792,34 +886,39 @@
             addBox(1.8, 0.45, 0.8, rx + 0.9, baseY + 0.225, roomCenterZ + 1.3, new THREE.MeshStandardMaterial({ color: 0x334155 }), true);
             addBox(0.85, 1.85, 0.55, x1 - 0.65, baseY + 0.925, wingZ0 + 0.6, matSash, true);
           } else if (room.type === 'toilet_m' || room.type === 'toilet_f') {
-            // 男子トイレ・女子トイレ（中に入って個室ブース・洗面台・小便器を確認可能）
-            // 洗面台カウンター＆鏡（手前側壁際）
+            // 洗面台カウンター・ボウル・蛇口・鏡枠
             const sinkX = (doorX < rx) ? x1 - 0.55 : x0 + 0.55;
-            addBox(0.55, 0.78, 2.4, sinkX, baseY + 0.39, roomCenterZ + 1.2, matWallInt, true);
-            addBox(0.05, 0.95, 2.2, sinkX + (sinkX > rx ? 0.22 : -0.22), baseY + 1.45, roomCenterZ + 1.2, matGlass, false);
+            addBox(0.55, 0.78, 2.4, sinkX, baseY + 0.39, roomCenterZ + 1.2, matToiletTile, true);
+            for (let b = 0; b < 2; b++) {
+              const bz = roomCenterZ + 0.65 + b * 1.1;
+              addBox(0.38, 0.06, 0.45, sinkX, baseY + 0.80, bz, matWallInt, false);
+              addBox(0.05, 0.18, 0.05, sinkX + (sinkX > rx ? -0.14 : 0.14), baseY + 0.90, bz, matChrome, false);
+            }
+            addBox(0.06, 0.98, 2.26, sinkX + (sinkX > rx ? 0.23 : -0.23), baseY + 1.45, roomCenterZ + 1.2, matSash, false);
+            addBox(0.04, 0.90, 2.18, sinkX + (sinkX > rx ? 0.21 : -0.21), baseY + 1.45, roomCenterZ + 1.2, matGlass, false);
 
-            // 個室ブース3室（奥側壁際・晴れで建付け悪く1/3半開きになる扉付き）
+            // 個室ブース3室（タンク・便座・仕切り壁・扉）
             for (let s = 0; s < 3; s++) {
               const sx0 = x0 + 0.45 + s * 1.65;
               const stallZ0 = wingZ0 + 0.3;
               const stallD = 1.65;
               addBox(0.08, 1.95, stallD, sx0, baseY + 0.975, stallZ0 + stallD / 2, matToiletTile, true);
               addBox(1.65, 1.95, 0.08, sx0 + 0.825, baseY + 0.975, stallZ0 + stallD, matToiletTile, true);
-              // 洋式便器
-              addBox(0.42, 0.42, 0.58, sx0 + 0.82, baseY + 0.21, stallZ0 + 0.45, matWallInt, false);
-              // 個室ドア（天候により半開き/閉鎖が連動）
+              addBox(0.42, 0.42, 0.56, sx0 + 0.82, baseY + 0.21, stallZ0 + 0.55, matWallInt, false);
+              addBox(0.40, 0.48, 0.18, sx0 + 0.82, baseY + 0.62, stallZ0 + 0.18, matWallInt, false);
               createToiletStallDoor(sx0 + 0.45, baseY, stallZ0 + stallD + 0.05, 0, `${floorNum}F ${room.name}`);
             }
 
             if (room.type === 'toilet_m') {
-              // 男子トイレ専用：小便器3基
               const urX = (doorX < rx) ? x0 + 0.42 : x1 - 0.42;
               for (let u = 0; u < 3; u++) {
-                addBox(0.36, 0.95, 0.42, urX, baseY + 0.78, roomCenterZ - 0.2 + u * 1.1, matWallInt, true);
+                const uz = roomCenterZ - 0.2 + u * 1.1;
+                addBox(0.36, 0.95, 0.42, urX, baseY + 0.78, uz, matWallInt, true);
+                addBox(0.04, 0.06, 0.04, urX + (urX > rx ? -0.16 : 0.16), baseY + 1.28, uz, matChrome, false);
               }
             }
           } else if (room.name === '職員室') {
-            addBox(3.6, 1.2, 0.08, rx, baseY + 1.55, wingZ0 + 0.22, new THREE.MeshStandardMaterial({ color: 0x1b4328 }), false);
+            addBox(3.6, 1.2, 0.08, rx, baseY + 1.55, wingZ0 + 0.22, new THREE.MeshStandardMaterial({ map: boardTex }), false);
             for (let c = 0; c < 3; c++) {
               const dx = rx - 1.6 + c * 1.6;
               addBox(1.1, 0.72, 1.3, dx, baseY + 0.36, roomCenterZ - 0.6, matMetalDark, true);
@@ -846,7 +945,7 @@
           }
         });
 
-        // 集約した1箇所の階段（踊り場形式・手すりなしでスッキリ）
+        // 階段（踊り場形式・手すりなし）
         if (floorNum < 3) {
           const halfH = floorH / 2;
           const runLen = 2.0;
@@ -869,12 +968,12 @@
             const sx = x1Start + t * runLen;
             const sy = baseY + t * halfH;
             addBox(0.36, 0.07, stairW, sx, sy, hallCenterZ, matFloorTile, false, false);
-            addFloorZone(sx, hallCenterZ, 0.65, stairW + 0.4, sy + 0.04, `階段 (${floorNum}F→${floorNum + 1}F)`);
+            addFloorZone(sx, hallCenterZ, 0.75, stairW + 0.6, sy + 0.04, `階段 (${floorNum}F→${floorNum + 1}F)`, floorNum);
           }
 
           const xLandEnd = x1Mid + landingLen;
           addBox(landingLen, 0.18, stairW, (x1Mid + xLandEnd) / 2, baseY + halfH - 0.09, hallCenterZ, matFloorTile, false);
-          addFloorZone((x1Mid + xLandEnd) / 2, hallCenterZ, landingLen + 0.4, stairW + 0.4, baseY + halfH, `階段踊り場 (${floorNum}F中)`);
+          addFloorZone((x1Mid + xLandEnd) / 2, hallCenterZ, landingLen + 0.6, stairW + 0.6, baseY + halfH, `階段踊り場 (${floorNum}F中)`, floorNum);
 
           const x2End = xLandEnd + runLen;
           const hyp2 = Math.hypot(runLen, halfH);
@@ -891,7 +990,7 @@
             const sx = xLandEnd + t * runLen;
             const sy = baseY + halfH + t * halfH;
             addBox(0.36, 0.07, stairW, sx, sy, hallCenterZ, matFloorTile, false, false);
-            addFloorZone(sx, hallCenterZ, 0.65, stairW + 0.4, sy + 0.04, `階段 (${floorNum}F→${floorNum + 1}F)`);
+            addFloorZone(sx, hallCenterZ, 0.75, stairW + 0.6, sy + 0.04, `階段 (${floorNum}F→${floorNum + 1}F)`, floorNum + 1);
           }
         }
       }
@@ -935,7 +1034,7 @@
       const entW = 7.6, entD = 4.6, entZ = -13.2, entFrontZ = entZ + entD / 2;
       addBox(entW, 0.2, entD, wingX, 0.1, entZ, matFloorTile, false);
       addBox(entW + 0.6, 0.38, entD + 0.6, wingX, 3.35, entZ, matConcrete, false);
-      addFloorZone(wingX, entZ, entW, entD, 0.2, '正面玄関・昇降口');
+      addFloorZone(wingX, entZ, entW, entD, 0.2, '正面玄関・昇降口', 1);
 
       addWindowedWallX(wingX - entW / 2 + 0.14, 0.2, 3.0, entZ - entD / 2, entFrontZ, 1, true);
       addWindowedWallX(wingX + entW / 2 - 0.14, 0.2, 3.0, entZ - entD / 2, entFrontZ, 1, true);
@@ -960,12 +1059,11 @@
       addSign('西門（通用門）', wingX - wingW / 2 - 1, 1.5, -12, 0, '#102442');
       addSign('東門（通用門）', wingX + wingW / 2 + 1, 1.5, -12, 0, '#102442');
 
-      // --- 4. 体育館（もっと大きく・長く：幅34m × 奥行22m・X = +44, Z = -22） ---
+      // --- 4. 体育館（幅34m × 奥行22m・精巧内装） ---
       const gymX = 44, gymZ = -22, gymW = 34, gymD = 22, gymH = floorH * 3.2;
       addBox(gymW, 0.2, gymD, gymX, 0.1, gymZ, matFloorWood, false);
-      addFloorZone(gymX, gymZ, gymW, gymD, 0.2, '体育館（大型・1F〜3F吹き抜け）');
+      addFloorZone(gymX, gymZ, gymW, gymD, 0.2, '体育館（大型・1F〜3F吹き抜け）', 1);
 
-      // バスケットコート白線
       const courtLine = new THREE.Mesh(
         new THREE.RingGeometry(3.2, 3.35, 32),
         new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
@@ -974,19 +1072,28 @@
       courtLine.position.set(gymX - 2, 0.21, gymZ);
       scene.add(courtLine);
 
-      // ステージ（東側奥・階段付き）
       addBox(4.8, 0.95, 14.0, gymX + gymW / 2 - 2.5, 0.2 + 0.475, gymZ, matFloorWood, true);
-      addFloorZone(gymX + gymW / 2 - 2.5, gymZ, 4.8, 14.0, 1.15, '体育館ステージ');
+      addFloorZone(gymX + gymW / 2 - 2.5, gymZ, 4.8, 14.0, 1.15, '体育館ステージ', 1);
       addBox(1.2, 0.48, 2.0, gymX + gymW / 2 - 5.4, 0.2 + 0.24, gymZ - 5.5, matFloorWood, false);
-      addFloorZone(gymX + gymW / 2 - 5.4, gymZ - 5.5, 1.2, 2.0, 0.68, 'ステージ階段');
+      addFloorZone(gymX + gymW / 2 - 5.4, gymZ - 5.5, 1.2, 2.0, 0.68, 'ステージ階段', 1);
 
-      // バスケットゴール（東西両サイド）＆肋木（壁面）＆跳び箱・マット
+      // バスケットゴール（バックボード＋オレンジリング）
       addBox(0.14, 1.1, 1.7, gymX - gymW / 2 + 1.2, 3.8, gymZ, matWallInt, false);
+      addBox(0.45, 0.06, 0.45, gymX - gymW / 2 + 1.45, 3.45, gymZ, new THREE.MeshBasicMaterial({ color: 0xf97316 }), false);
       addBox(0.14, 1.1, 1.7, gymX + gymW / 2 - 5.2, 4.4, gymZ, matWallInt, false);
+      addBox(0.45, 0.06, 0.45, gymX + gymW / 2 - 5.45, 4.05, gymZ, new THREE.MeshBasicMaterial({ color: 0xf97316 }), false);
+
+      // 肋木・跳び箱（4段）・マット
       for (let r = 0; r < 5; r++) {
-        addBox(1.4, 2.6, 0.18, gymX - 8 + r * 3.5, 1.5, gymZ - gymD / 2 + 0.25, matDeskTop, false);
+        const rx = gymX - 8 + r * 3.5;
+        addBox(1.4, 2.6, 0.18, rx, 1.5, gymZ - gymD / 2 + 0.25, matDeskTop, false);
+        for (let bar = 0; bar < 7; bar++) {
+          addBox(1.36, 0.04, 0.04, rx, 0.45 + bar * 0.32, gymZ - gymD / 2 + 0.35, matDoor, false);
+        }
       }
-      addBox(1.4, 1.1, 0.9, gymX - 10, 0.2 + 0.55, gymZ + 7.5, matDeskTop, true);
+      for (let tier = 0; tier < 4; tier++) {
+        addBox(1.35 - tier * 0.04, 0.26, 0.85 - tier * 0.03, gymX - 10, 0.2 + 0.13 + tier * 0.26, gymZ + 7.5, matDeskTop, tier === 0);
+      }
       addBox(2.4, 0.16, 1.4, gymX - 7, 0.2 + 0.08, gymZ + 7.5, new THREE.MeshStandardMaterial({ color: 0x2563eb }), false);
 
       addWindowedWallZ(gymZ - gymD / 2, 0.2, gymH, gymX - gymW / 2, gymX + gymW / 2, 8, true, false);
@@ -1111,7 +1218,7 @@
         } else {
           scene.background.setHex(0x88bae0);
           scene.fog.color.setHex(0x88bae0);
-          dirLight.intensity = 1.15;
+          dirLight.intensity = 1.18;
           weatherEl.textContent = '天候：晴れ（建付けが悪くトイレ扉が1/3半開き）';
         }
         toiletDoors.forEach(d => {
@@ -1130,11 +1237,11 @@
           overlay.style.display = 'flex';
           if (document.pointerLockElement) document.exitPointerLock();
         }
-        if (e.code === 'Digit1') { playerPos.set(0, 0.2, -18.0); playerVel.y = 0; }
-        if (e.code === 'Digit2') { playerPos.set(0, floorH + 0.2, -18.0); playerVel.y = 0; }
-        if (e.code === 'Digit3') { playerPos.set(0, floorH * 2 + 0.2, -18.0); playerVel.y = 0; }
-        if (e.code === 'KeyP') { playerPos.set(-4.0, 0.2, -23.5); playerVel.y = 0; }
-        if (e.code === 'KeyG') { playerPos.set(44, 0.2, -22); playerVel.y = 0; }
+        if (e.code === 'Digit1') { playerPos.set(0, 0.25, -18.0); playerVel.y = 0; }
+        if (e.code === 'Digit2') { playerPos.set(0, floorH + 0.25, -18.0); playerVel.y = 0; }
+        if (e.code === 'Digit3') { playerPos.set(0, floorH * 2 + 0.25, -18.0); playerVel.y = 0; }
+        if (e.code === 'KeyP') { playerPos.set(-4.0, 0.25, -23.5); playerVel.y = 0; }
+        if (e.code === 'KeyG') { playerPos.set(44, 0.25, -22); playerVel.y = 0; }
 
         if (e.code === 'KeyE' && isPlaying) {
           const eyePos = new THREE.Vector3(playerPos.x, playerPos.y + 1.0, playerPos.z);
@@ -1193,15 +1300,22 @@
         return null;
       }
 
-      // 2F・3Fの廊下や教室で絶対にすり抜けない床判定（現在高さ y に近いフロア面を確実に捕捉）
+      // 2F・3Fの窓側通路・廊下・教室の床貫通を完全に防ぐ床判定
+      // 現在の足元 y に最も近い床面（y - 1.35 〜 y + 0.65 の範囲内）を優先し、存在しない場合は直下の床に留める
       function getGroundHeight(x, y, z) {
         let bestY = 0;
         let currentLoc = '運動場・校舎前';
+        let bestDist = Infinity;
+
         for (const f of floorBoxes) {
-          if (x >= f.minX - 0.18 && x <= f.maxX + 0.18 && z >= f.minZ - 0.18 && z <= f.maxZ + 0.18) {
-            if (f.y <= y + 0.9 && f.y >= bestY) {
-              bestY = f.y;
-              currentLoc = f.name;
+          if (x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ) {
+            if (f.y <= y + 0.65) {
+              const dist = Math.abs(y - f.y);
+              if (dist < bestDist || (Math.abs(dist - bestDist) < 0.05 && f.y > bestY)) {
+                bestDist = dist;
+                bestY = f.y;
+                currentLoc = f.name;
+              }
             }
           }
         }
@@ -1304,9 +1418,8 @@
           }
 
           if (inWater) {
-            // 水泳物理（浮力で水面付近に浮かび、クロール・平泳ぎのように上下に揺れる）
             waterTintEl.style.display = 'block';
-            const swimTargetY = inWater.surfaceY - 1.15; // 目線がちょうど水面少し上に出る高さ
+            const swimTargetY = inWater.surfaceY - 1.15;
             const buoyancy = (swimTargetY - playerPos.y) * 9.0;
             playerVel.y += (buoyancy - playerVel.y * 3.5) * dt;
             playerPos.y += playerVel.y * dt;
@@ -1323,6 +1436,7 @@
             playerPos.y += playerVel.y * dt;
 
             const ground = getGroundHeight(playerPos.x, playerPos.y, playerPos.z);
+            // 現在のフロア高さを下回った場合、床面に戻す（下層階への誤落下を防止）
             if (playerPos.y <= ground.y) {
               playerPos.y = ground.y;
               playerVel.y = 0;
