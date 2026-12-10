@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>桜川小学校警備シミュレーター (Prototype v6)</title>
+  <title>桜川小学校警備シミュレーター (Prototype v7)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
     body { overflow: hidden; background: #111; font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif; color: #fff; }
@@ -88,8 +88,8 @@
       <div class="org-title">SAKURA-GAWA SECURITY SQUAD (S.S.S) / 桜川警備隊</div>
       <h1>桜川小学校警備シミュレーター</h1>
       <p>
-        舞台：舞川市立桜川小学校（壁・廊下窓・教室＆玄関ドア・階段動線修正版 v6）<br />
-        廊下窓から外が見え、各教室と正面玄関にドアを配置し、階段を上り下りできるように調整済み。<br />
+        舞台：舞川市立桜川小学校（踊り場階段集約＆床判定強化版 v7）<br />
+        階段を1箇所の踊り場形式に集約して上階開口を確保し、床のすり抜け防止を強化。<br />
         マウス移動（またはドラッグ）＋WASDキーで移動します。
       </p>
       <button class="start-btn" id="startBtn">勤務・巡回を開始する</button>
@@ -217,7 +217,7 @@
       const floorBoxes = [];
       const wallColliders = [];
       const toiletDoors = [];
-      const animatedDoors = []; // 開閉アニメーション＆当たり判定対象ドア
+      const animatedDoors = [];
 
       function addFloorZone(x, z, w, d, y, name) {
         floorBoxes.push({
@@ -275,7 +275,6 @@
         scene.add(winGroup);
       }
 
-      // 開閉アニメーション・当たり判定付きドア
       function addDoorUnit(x, baseY, z, width = 1.05, height = 2.15, rotY = 0, hasGlass = false, hingeSide = -1) {
         const doorGroup = new THREE.Group();
         doorGroup.position.set(x, baseY, z);
@@ -293,7 +292,6 @@
         const leafW = width - frameThick * 2;
         const leafH = height - frameThick;
 
-        // 蝶番（ヒンジ）を軸に回転するピボット
         const hingePivot = new THREE.Group();
         hingePivot.position.set(hingeSide * (leafW / 2), 0, 0);
         doorGroup.add(hingePivot);
@@ -317,7 +315,6 @@
 
         scene.add(doorGroup);
 
-        // 閉まっている時の当たり判定ボックス
         const closedBox = new THREE.Box3(
           new THREE.Vector3(x - width / 2, baseY, z - 0.18),
           new THREE.Vector3(x + width / 2, baseY + height, z + 0.18)
@@ -362,7 +359,6 @@
         }
       }
 
-      // 廊下側外壁（正面玄関の開口部を確保できる仕様）
       function addWindowedWallZ(z, baseY, floorH, xStart, xEnd, winCount = 3, collide = true, isInterior = false, gapStart = null, gapEnd = null) {
         const sillH = 0.92;
         const winH = 1.45;
@@ -373,7 +369,6 @@
         if (gapStart !== null && gapEnd !== null && gapEnd > gapStart) {
           if (gapStart > xStart) ranges.push([xStart, gapStart]);
           if (gapEnd < xEnd) ranges.push([gapEnd, xEnd]);
-          // 玄関開口部の上垂れ壁のみ設置（床〜ドア高さは開けて通れるようにする）
           const gapCenter = (gapStart + gapEnd) / 2;
           const gapW = gapEnd - gapStart;
           addBox(gapW, floorH - 2.35, 0.26, gapCenter, baseY + 2.35 + (floorH - 2.35) / 2, z, wallMat, collide);
@@ -471,11 +466,14 @@
       addTree(28, 46, 1.2);
 
       // --- 2. 西棟・東棟（1F〜3F・Z = -22, 幅48, 奥行11） ---
+      // 階段は1箇所（stairHubX = wingX - 2）に集約し、途中に中間踊り場を設けた折り返し踊り場形式にする
       const floorH = 3.6;
       const wingW = 48;
       const wingD = 11;
       const wingZ = -22;
       const wingX = -8;
+      const stairHubX = wingX - 2; // 集約した階段の中央X座標
+      const stairOpeningW = 4.6;  // 上階床スラブの階段吹き抜け開口幅
 
       function buildSchoolFloor(floorNum, rooms) {
         const baseY = (floorNum - 1) * floorH + 0.2;
@@ -485,14 +483,34 @@
         const hallCenterZ = wingZ + hallD / 2;
         const outerHallZ = wingZ + wingD / 2;
 
-        addBox(wingW + 0.6, 0.22, wingD + 0.6, wingX, baseY - 0.1, wingZ, matConcrete, false);
-        addBox(wingW, 0.18, wingD, wingX, baseY - 0.02, wingZ, matFloorWood, false);
-        addFloorZone(wingX, hallCenterZ, wingW, hallD, baseY, `${floorNum}F 廊下`);
+        // 上階床スラブは階段吹き抜け開口（stairHubX ± stairOpeningW/2, hallCenterZ ± 1.3）を避けて分割配置し、階段先が天井/屋根で塞がらないようにする
+        const leftSlabW = (stairHubX - stairOpeningW / 2) - (wingX - wingW / 2);
+        const rightSlabW = (wingX + wingW / 2) - (stairHubX + stairOpeningW / 2);
+        if (leftSlabW > 0.1) {
+          addBox(leftSlabW, 0.2, wingD, wingX - wingW / 2 + leftSlabW / 2, baseY - 0.04, wingZ, matFloorWood, false);
+          addFloorZone(wingX - wingW / 2 + leftSlabW / 2, hallCenterZ, leftSlabW, hallD, baseY, `${floorNum}F 廊下`);
+        }
+        if (rightSlabW > 0.1) {
+          addBox(rightSlabW, 0.2, wingD, stairHubX + stairOpeningW / 2 + rightSlabW / 2, baseY - 0.04, wingZ, matFloorWood, false);
+          addFloorZone(stairHubX + stairOpeningW / 2 + rightSlabW / 2, hallCenterZ, rightSlabW, hallD, baseY, `${floorNum}F 廊下`);
+        }
+        // 開口部の北側（教室側）と南側（廊下外縁側）の床帯
+        const northBandD = (hallCenterZ - 1.3) - (wingZ - wingD / 2);
+        const southBandD = (wingZ + wingD / 2) - (hallCenterZ + 1.3);
+        if (northBandD > 0.1) {
+          addBox(stairOpeningW, 0.2, northBandD, stairHubX, baseY - 0.04, wingZ - wingD / 2 + northBandD / 2, matFloorWood, false);
+        }
+        if (southBandD > 0.1) {
+          addBox(stairOpeningW, 0.2, southBandD, stairHubX, baseY - 0.04, hallCenterZ + 1.3 + southBandD / 2, matFloorWood, false);
+          addFloorZone(stairHubX, hallCenterZ + 1.3 + southBandD / 2, stairOpeningW, southBandD, baseY, `${floorNum}F 廊下`);
+        }
+
+        // 外周張り出しコンクリート帯
+        addBox(wingW + 0.6, 0.22, wingD + 0.6, wingX, baseY - 0.12, wingZ, matConcrete, false);
 
         addWindowedWallX(wingX - wingW / 2, baseY, floorH, wingZ - wingD / 2, wingZ + wingD / 2, 2, true);
         addWindowedWallX(wingX + wingW / 2, baseY, floorH, wingZ - wingD / 2, wingZ + wingD / 2, 2, true);
 
-        // 1Fは正面玄関の通路上（wingX - 1.2 〜 wingX + 1.2）を開けて廊下へ入れるようにする
         if (floorNum === 1) {
           addWindowedWallZ(outerHallZ, baseY, floorH, wingX - wingW / 2, wingX + wingW / 2, 12, true, false, wingX - 1.2, wingX + 1.2);
         } else {
@@ -514,17 +532,21 @@
 
           const hallWallZ = roomCenterZ + roomD / 2;
           const doorW = 1.1;
-          const leftWallW = Math.max(0.4, (segW - doorW) * 0.45);
-          const rightWallW = Math.max(0.4, segW - doorW - leftWallW);
+          // 階段吹き抜け（stairHubX ± 2.3）とドア位置が重ならないよう各部屋ドアを配置
+          let doorX = x0 + segW * 0.45;
+          if (Math.abs(doorX - stairHubX) < 2.6) {
+            doorX = (doorX < stairHubX) ? stairHubX - 2.8 : stairHubX + 2.8;
+            doorX = Math.max(x0 + 0.8, Math.min(x1 - 0.8, doorX));
+          }
+          const leftWallW = Math.max(0.3, (doorX - doorW / 2) - x0);
+          const rightWallW = Math.max(0.3, x1 - (doorX + doorW / 2));
 
-          addBox(leftWallW, floorH, 0.2, x0 + leftWallW / 2, baseY + floorH / 2, hallWallZ, matWallInt);
-          addBox(rightWallW, floorH, 0.2, x1 - rightWallW / 2, baseY + floorH / 2, hallWallZ, matWallInt);
-          addBox(doorW, floorH - 2.25, 0.2, x0 + leftWallW + doorW / 2, baseY + 2.25 + (floorH - 2.25) / 2, hallWallZ, matWallInt);
+          if (leftWallW > 0.1) addBox(leftWallW, floorH, 0.2, x0 + leftWallW / 2, baseY + floorH / 2, hallWallZ, matWallInt);
+          if (rightWallW > 0.1) addBox(rightWallW, floorH, 0.2, x1 - rightWallW / 2, baseY + floorH / 2, hallWallZ, matWallInt);
+          addBox(doorW, floorH - 2.25, 0.2, doorX, baseY + 2.25 + (floorH - 2.25) / 2, hallWallZ, matWallInt);
 
-          const doorX = x0 + leftWallW + doorW / 2;
           addDoorUnit(doorX, baseY, hallWallZ, doorW, 2.2, 0, false, -1);
-
-          addSign(room.name, doorX + 0.95, baseY + 2.28, hallWallZ + 0.13, 0, room.isSecurity ? '#4a1515' : '#1e325c', room.sub || '');
+          addSign(room.name, doorX + 0.92, baseY + 2.28, hallWallZ + 0.13, 0, room.isSecurity ? '#4a1515' : '#1e325c', room.sub || '');
 
           if (room.type === 'classroom') {
             addBox(3.2, 1.1, 0.1, rx, baseY + 1.55, wingZ - wingD / 2 + 0.25, new THREE.MeshStandardMaterial({ color: 0x1e462d }), false);
@@ -542,34 +564,64 @@
           }
         });
 
+        // 集約した1箇所の階段（踊り場形式：前半段 → 中間踊り場 → 後半段）
         if (floorNum < 3) {
-          [wingX - 8, wingX + 12].forEach((sxBase) => {
-            const rampLen = 4.6;
-            const rampAngle = Math.atan2(floorH, rampLen);
-            const rampHyp = Math.hypot(rampLen, floorH);
+          const halfH = floorH / 2;
+          const runLen = 1.9;
+          const landingLen = 1.2;
+          const stairW = 1.6;
 
-            const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(rampHyp, 0.22, 1.8), matFloorTile);
-            rampMesh.position.set(sxBase, baseY + floorH / 2, hallCenterZ);
-            rampMesh.rotation.z = rampAngle;
-            rampMesh.castShadow = true;
-            rampMesh.receiveShadow = true;
-            scene.add(rampMesh);
+          // 前半階段（baseY → baseY + halfH、X: stairHubX - 2.1 → stairHubX - 0.2）
+          const x1Start = stairHubX - 2.1;
+          const x1Mid = x1Start + runLen;
+          const hyp1 = Math.hypot(runLen, halfH);
+          const ang1 = Math.atan2(halfH, runLen);
+          const ramp1 = new THREE.Mesh(new THREE.BoxGeometry(hyp1, 0.18, stairW), matFloorTile);
+          ramp1.position.set((x1Start + x1Mid) / 2, baseY + halfH / 2, hallCenterZ);
+          ramp1.rotation.z = ang1;
+          ramp1.castShadow = true;
+          ramp1.receiveShadow = true;
+          scene.add(ramp1);
 
-            const numSteps = 12;
-            for (let s = 0; s < numSteps; s++) {
-              const t = (s + 0.5) / numSteps;
-              const sx = sxBase - rampLen / 2 + t * rampLen;
-              const sy = baseY + t * floorH;
-              addBox(0.4, 0.08, 1.8, sx, sy, hallCenterZ, matFloorTile, false, false);
-              addFloorZone(sx, hallCenterZ, 0.55, 1.9, sy + 0.05, `階段 (${floorNum}F→${floorNum + 1}F)`);
-            }
+          for (let s = 0; s < 6; s++) {
+            const t = (s + 0.5) / 6;
+            const sx = x1Start + t * runLen;
+            const sy = baseY + t * halfH;
+            addBox(0.34, 0.07, stairW, sx, sy, hallCenterZ, matFloorTile, false, false);
+            addFloorZone(sx, hallCenterZ, 0.45, stairW + 0.2, sy + 0.04, `階段 (${floorNum}F→${floorNum + 1}F)`);
+          }
 
-            addBox(2.2, 0.16, 2.2, sxBase + rampLen / 2 + 0.6, baseY + floorH - 0.08, hallCenterZ, matFloorTile, false);
-            addFloorZone(sxBase + rampLen / 2 + 0.6, hallCenterZ, 2.4, 2.4, baseY + floorH, `${floorNum + 1}F 階段踊り場`);
+          // 中間踊り場（高さ baseY + halfH、X: x1Mid → x1Mid + landingLen）
+          const xLandEnd = x1Mid + landingLen;
+          addBox(landingLen, 0.18, stairW + 0.2, (x1Mid + xLandEnd) / 2, baseY + halfH - 0.09, hallCenterZ, matFloorTile, false);
+          addFloorZone((x1Mid + xLandEnd) / 2, hallCenterZ, landingLen + 0.2, stairW + 0.2, baseY + halfH, `階段踊り場 (${floorNum}F中)`);
 
-            addBox(rampHyp, 0.85, 0.08, sxBase, baseY + floorH / 2 + 0.65, hallCenterZ - 0.85, matHandrail, false);
-            addBox(rampHyp, 0.85, 0.08, sxBase, baseY + floorH / 2 + 0.65, hallCenterZ + 0.85, matHandrail, false);
-          });
+          // 後半階段（baseY + halfH → baseY + floorH、X: xLandEnd → xLandEnd + runLen）
+          const x2End = xLandEnd + runLen;
+          const hyp2 = Math.hypot(runLen, halfH);
+          const ang2 = Math.atan2(halfH, runLen);
+          const ramp2 = new THREE.Mesh(new THREE.BoxGeometry(hyp2, 0.18, stairW), matFloorTile);
+          ramp2.position.set((xLandEnd + x2End) / 2, baseY + halfH + halfH / 2, hallCenterZ);
+          ramp2.rotation.z = ang2;
+          ramp2.castShadow = true;
+          ramp2.receiveShadow = true;
+          scene.add(ramp2);
+
+          for (let s = 0; s < 6; s++) {
+            const t = (s + 0.5) / 6;
+            const sx = xLandEnd + t * runLen;
+            const sy = baseY + halfH + t * halfH;
+            addBox(0.34, 0.07, stairW, sx, sy, hallCenterZ, matFloorTile, false, false);
+            addFloorZone(sx, hallCenterZ, 0.45, stairW + 0.2, sy + 0.04, `階段 (${floorNum}F→${floorNum + 1}F)`);
+          }
+
+          // 上階到着踊り場（baseY + floorH）
+          addBox(1.2, 0.18, stairW + 0.2, x2End + 0.5, baseY + floorH - 0.09, hallCenterZ, matFloorTile, false);
+          addFloorZone(x2End + 0.5, hallCenterZ, 1.4, stairW + 0.2, baseY + floorH, `${floorNum + 1}F 階段踊り場`);
+
+          // 手すり
+          addBox(hyp1 + landingLen + hyp2, 0.85, 0.07, stairHubX, baseY + floorH / 2 + 0.55, hallCenterZ - stairW / 2 - 0.05, matHandrail, false);
+          addBox(hyp1 + landingLen + hyp2, 0.85, 0.07, stairHubX, baseY + floorH / 2 + 0.55, hallCenterZ + stairW / 2 + 0.05, matHandrail, false);
         }
       }
 
@@ -603,7 +655,7 @@
 
       addBox(wingW + 0.8, 0.45, wingD + 0.8, wingX, 3 * floorH + 0.3, wingZ, matRoof, false);
 
-      // 正面玄関（両開きガラスドア：開閉アニメーション付き）
+      // 正面玄関
       addBox(6.4, 0.2, 4.2, wingX, 0.1, -15.6, matFloorTile, false);
       addBox(7.0, 0.35, 4.8, wingX, 3.15, -15.6, matConcrete, false);
       addBox(0.28, 3.0, 0.28, wingX - 3.1, 1.5, -13.5, matConcrete, true);
@@ -767,7 +819,6 @@
         if (e.code === 'KeyP') { playerPos.set(-1.1, 0.2, -23.5); playerVel.y = 0; }
         if (e.code === 'KeyG') { playerPos.set(28, 0.2, -22); playerVel.y = 0; }
 
-        // Eキー：近くのドアを手動開閉
         if (e.code === 'KeyE' && isPlaying) {
           const eyePos = new THREE.Vector3(playerPos.x, playerPos.y + 1.0, playerPos.z);
           animatedDoors.forEach(d => {
@@ -791,12 +842,14 @@
       });
       document.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
+      // 床判定の厳密化（足元基準＋階段段差追従＋すり抜け防止）
       function getGroundHeight(x, y, z) {
         let bestY = 0;
         let currentLoc = '運動場・校舎前';
         for (const f of floorBoxes) {
           if (x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ) {
-            if (f.y <= y + 0.85 && f.y >= bestY) {
+            // 現在高さより少し上（段差・踊り場最大0.65mまで）または足元付近（0.45m以下）の床を優先
+            if (f.y <= y + 0.65 && f.y >= bestY) {
               bestY = f.y;
               currentLoc = f.name;
             }
@@ -805,11 +858,10 @@
         return { y: bestY, name: currentLoc };
       }
 
-      // 壁＋閉まっているドアの当たり判定
       function checkWallCollision(nextPos) {
         const playerBox = new THREE.Box3(
-          new THREE.Vector3(nextPos.x - 0.32, nextPos.y + 0.45, nextPos.z - 0.32),
-          new THREE.Vector3(nextPos.x + 0.32, nextPos.y + 1.55, nextPos.z + 0.32)
+          new THREE.Vector3(nextPos.x - 0.3, nextPos.y + 0.45, nextPos.z - 0.3),
+          new THREE.Vector3(nextPos.x + 0.3, nextPos.y + 1.55, nextPos.z + 0.3)
         );
         for (const box of wallColliders) {
           if (playerBox.intersectsBox(box)) return true;
@@ -833,7 +885,6 @@
         const dt = Math.min((now - prevTime) / 1000, 0.05);
         prevTime = now;
 
-        // ドア開閉アニメーション更新（接近時に自動で開く＋Eキー手動切替対応）
         const pCenter = new THREE.Vector3(playerPos.x, playerPos.y + 1.0, playerPos.z);
         animatedDoors.forEach(d => {
           const near = d.worldPos.distanceTo(pCenter) < 2.2;
@@ -871,15 +922,29 @@
           if (keys['KeyA'] || keys['ArrowLeft']) move.sub(right);
           if (move.lengthSq() > 0) move.normalize().multiplyScalar(speed * dt);
 
-          const tryX = playerPos.clone();
-          tryX.x += move.x;
-          if (!checkWallCollision(tryX)) playerPos.x = tryX.x;
+          // サブステップ移動（高速移動・階段移動時のすり抜け防止）
+          const steps = 3;
+          const stepMoveX = move.x / steps;
+          const stepMoveZ = move.z / steps;
+          for (let i = 0; i < steps; i++) {
+            const tryX = playerPos.clone();
+            tryX.x += stepMoveX;
+            if (!checkWallCollision(tryX)) playerPos.x = tryX.x;
 
-          const tryZ = playerPos.clone();
-          tryZ.z += move.z;
-          if (!checkWallCollision(tryZ)) playerPos.z = tryZ.z;
+            const tryZ = playerPos.clone();
+            tryZ.z += stepMoveZ;
+            if (!checkWallCollision(tryZ)) playerPos.z = tryZ.z;
 
-          playerVel.y -= 16 * dt;
+            // 階段や踊り場に乗った際、床高さに合わせて自然に足元を持ち上げる
+            const stepGround = getGroundHeight(playerPos.x, playerPos.y, playerPos.z);
+            if (playerPos.y < stepGround.y && stepGround.y - playerPos.y <= 0.45 && playerVel.y <= 0) {
+              playerPos.y = stepGround.y;
+              playerVel.y = 0;
+              canJump = true;
+            }
+          }
+
+          playerVel.y -= 18 * dt;
           playerPos.y += playerVel.y * dt;
 
           const ground = getGroundHeight(playerPos.x, playerPos.y, playerPos.z);
