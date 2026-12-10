@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>桜川小学校警備シミュレーター (Prototype v5)</title>
+  <title>桜川小学校警備シミュレーター (Prototype v6)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
     body { overflow: hidden; background: #111; font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif; color: #fff; }
@@ -88,7 +88,7 @@
       <div class="org-title">SAKURA-GAWA SECURITY SQUAD (S.S.S) / 桜川警備隊</div>
       <h1>桜川小学校警備シミュレーター</h1>
       <p>
-        舞台：舞川市立桜川小学校（壁・廊下窓・教室＆玄関ドア・階段動線修正版 v5）<br />
+        舞台：舞川市立桜川小学校（壁・廊下窓・教室＆玄関ドア・階段動線修正版 v6）<br />
         廊下窓から外が見え、各教室と正面玄関にドアを配置し、階段を上り下りできるように調整済み。<br />
         マウス移動（またはドラッグ）＋WASDキーで移動します。
       </p>
@@ -117,7 +117,7 @@
     <div class="bottom-bar">
       <div class="panel controls-hint">
         <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動 ／ <kbd>Shift</kbd> 速歩 ／ <kbd>Space</kbd> ジャンプ ／ ドラッグ・マウスで視点<br />
-        <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 階移動 ／ <kbd>G</kbd> 体育館 ／ <kbd>P</kbd> 1F警備室へ直行 ／ <kbd>Esc</kbd> ポーズ<br />
+        <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 階移動 ／ <kbd>G</kbd> 体育館 ／ <kbd>P</kbd> 1F警備室へ直行 ／ <kbd>E</kbd> ドア開閉 ／ <kbd>Esc</kbd> ポーズ<br />
         <kbd>R</kbd> 天候切替（晴れ/雨） ／ <kbd>T</kbd> 時間進行速度切替
       </div>
       <div class="panel flavor-toast" id="flavorNote">
@@ -217,6 +217,7 @@
       const floorBoxes = [];
       const wallColliders = [];
       const toiletDoors = [];
+      const animatedDoors = []; // 開閉アニメーション＆当たり判定対象ドア
 
       function addFloorZone(x, z, w, d, y, name) {
         floorBoxes.push({
@@ -239,7 +240,6 @@
         return mesh;
       }
 
-      // 実際の3D窓（サッシ枠・縦桟・横桟・ガラス面）
       function addRealWindow(x, y, z, width, height, rotY = 0, panes = 3) {
         const winGroup = new THREE.Group();
         winGroup.position.set(x, y, z);
@@ -275,14 +275,13 @@
         scene.add(winGroup);
       }
 
-      // ドア枠＋扉＋ガラス窓（教室・玄関ドア用）
-      function addDoorUnit(x, baseY, z, width = 1.05, height = 2.15, rotY = 0, hasGlass = false) {
+      // 開閉アニメーション・当たり判定付きドア
+      function addDoorUnit(x, baseY, z, width = 1.05, height = 2.15, rotY = 0, hasGlass = false, hingeSide = -1) {
         const doorGroup = new THREE.Group();
         doorGroup.position.set(x, baseY, z);
         doorGroup.rotation.y = rotY;
 
         const frameThick = 0.06;
-        // 枠
         const leftFrame = new THREE.Mesh(new THREE.BoxGeometry(frameThick, height, 0.16), matSash);
         leftFrame.position.set(-width / 2 + frameThick / 2, height / 2, 0);
         const rightFrame = new THREE.Mesh(new THREE.BoxGeometry(frameThick, height, 0.16), matSash);
@@ -291,28 +290,51 @@
         topFrame.position.set(0, height - frameThick / 2, 0);
         doorGroup.add(leftFrame, rightFrame, topFrame);
 
-        // 扉本体（少し開けられるように配置）
         const leafW = width - frameThick * 2;
         const leafH = height - frameThick;
+
+        // 蝶番（ヒンジ）を軸に回転するピボット
+        const hingePivot = new THREE.Group();
+        hingePivot.position.set(hingeSide * (leafW / 2), 0, 0);
+        doorGroup.add(hingePivot);
+
         const leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW, leafH, 0.07), hasGlass ? matGlass : matDoor);
-        leaf.position.set(0, leafH / 2, 0);
+        leaf.position.set(-hingeSide * (leafW / 2), leafH / 2, 0);
         leaf.castShadow = true;
-        doorGroup.add(leaf);
+        hingePivot.add(leaf);
 
         if (hasGlass) {
           const midBar = new THREE.Mesh(new THREE.BoxGeometry(leafW, 0.04, 0.09), matSash);
-          midBar.position.set(0, leafH * 0.45, 0);
+          midBar.position.set(-hingeSide * (leafW / 2), leafH * 0.45, 0);
           const pullBar = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.55, 0.14), matSash);
-          pullBar.position.set(leafW * 0.35, leafH * 0.45, 0.04);
-          doorGroup.add(midBar, pullBar);
+          pullBar.position.set(-hingeSide * (leafW * 0.65), leafH * 0.45, 0.04);
+          hingePivot.add(midBar, pullBar);
         } else {
-          // 教室ドア上部の明かり取り窓
           const upperGlass = new THREE.Mesh(new THREE.BoxGeometry(leafW * 0.65, 0.45, 0.08), matGlass);
-          upperGlass.position.set(0, leafH - 0.35, 0);
-          doorGroup.add(upperGlass);
+          upperGlass.position.set(-hingeSide * (leafW / 2), leafH - 0.35, 0);
+          hingePivot.add(upperGlass);
         }
 
         scene.add(doorGroup);
+
+        // 閉まっている時の当たり判定ボックス
+        const closedBox = new THREE.Box3(
+          new THREE.Vector3(x - width / 2, baseY, z - 0.18),
+          new THREE.Vector3(x + width / 2, baseY + height, z + 0.18)
+        );
+        if (Math.abs(Math.sin(rotY)) > 0.7) {
+          closedBox.min.set(x - 0.18, baseY, z - width / 2);
+          closedBox.max.set(x + 0.18, baseY + height, z + width / 2);
+        }
+
+        animatedDoors.push({
+          worldPos: new THREE.Vector3(x, baseY + height / 2, z),
+          hingePivot,
+          hingeSide,
+          closedBox,
+          openAmount: 0,
+          toggledOpen: false
+        });
       }
 
       function addWindowedWallX(x, baseY, floorH, zStart, zEnd, winCount = 2, collide = true) {
@@ -340,33 +362,49 @@
         }
       }
 
-      function addWindowedWallZ(z, baseY, floorH, xStart, xEnd, winCount = 3, collide = true, isInterior = false) {
-        const len = xEnd - xStart;
-        const xCenter = (xStart + xEnd) / 2;
+      // 廊下側外壁（正面玄関の開口部を確保できる仕様）
+      function addWindowedWallZ(z, baseY, floorH, xStart, xEnd, winCount = 3, collide = true, isInterior = false, gapStart = null, gapEnd = null) {
         const sillH = 0.92;
         const winH = 1.45;
         const lintelH = Math.max(0.2, floorH - sillH - winH);
         const wallMat = isInterior ? matWallInt : matWallExt;
 
-        addBox(len, sillH, 0.26, xCenter, baseY + sillH / 2, z, wallMat, collide);
-        addBox(len, lintelH, 0.26, xCenter, baseY + sillH + winH + lintelH / 2, z, wallMat, collide);
+        const ranges = [];
+        if (gapStart !== null && gapEnd !== null && gapEnd > gapStart) {
+          if (gapStart > xStart) ranges.push([xStart, gapStart]);
+          if (gapEnd < xEnd) ranges.push([gapEnd, xEnd]);
+          // 玄関開口部の上垂れ壁のみ設置（床〜ドア高さは開けて通れるようにする）
+          const gapCenter = (gapStart + gapEnd) / 2;
+          const gapW = gapEnd - gapStart;
+          addBox(gapW, floorH - 2.35, 0.26, gapCenter, baseY + 2.35 + (floorH - 2.35) / 2, z, wallMat, collide);
+        } else {
+          ranges.push([xStart, xEnd]);
+        }
 
-        const seg = len / winCount;
-        const winW = Math.min(2.0, seg * 0.72);
-        const pillarW = seg - winW;
-        for (let i = 0; i < winCount; i++) {
-          const wx = xStart + seg * (i + 0.5);
-          addRealWindow(wx, baseY + sillH + winH / 2, z, winW, winH, 0, 3);
-          if (pillarW > 0.05) {
-            addBox(pillarW, winH, 0.26, wx - seg / 2 + pillarW / 2, baseY + sillH + winH / 2, z, wallMat, collide);
+        ranges.forEach(([rStart, rEnd]) => {
+          const len = rEnd - rStart;
+          if (len <= 0.1) return;
+          const xCenter = (rStart + rEnd) / 2;
+          addBox(len, sillH, 0.26, xCenter, baseY + sillH / 2, z, wallMat, collide);
+          addBox(len, lintelH, 0.26, xCenter, baseY + sillH + winH + lintelH / 2, z, wallMat, collide);
+
+          const count = Math.max(1, Math.round(winCount * (len / (xEnd - xStart))));
+          const seg = len / count;
+          const winW = Math.min(2.0, seg * 0.72);
+          const pillarW = seg - winW;
+          for (let i = 0; i < count; i++) {
+            const wx = rStart + seg * (i + 0.5);
+            addRealWindow(wx, baseY + sillH + winH / 2, z, winW, winH, 0, 3);
+            if (pillarW > 0.05) {
+              addBox(pillarW, winH, 0.26, wx - seg / 2 + pillarW / 2, baseY + sillH + winH / 2, z, wallMat, collide);
+            }
           }
-        }
-        if (pillarW > 0.05) {
-          addBox(pillarW / 2, winH, 0.26, xEnd - pillarW / 4, baseY + sillH + winH / 2, z, wallMat, collide);
-        }
+          if (pillarW > 0.05) {
+            addBox(pillarW / 2, winH, 0.26, rEnd - pillarW / 4, baseY + sillH + winH / 2, z, wallMat, collide);
+          }
+        });
       }
 
-      // 部屋表（サイズをコンパクトに調整：1.18 x 0.36）
       function addSign(text, x, y, z, rotY = 0, bg = '#1e325c', sub = '') {
         const tex = createSignTexture(text, bg, '#ffffff', sub);
         const mesh = new THREE.Mesh(
@@ -397,7 +435,7 @@
         scene.add(crown);
       }
 
-      // --- 1. 敷地・外周（北に校舎＋体育館、南に運動場） ---
+      // --- 1. 敷地・外周 ---
       const outerGround = new THREE.Mesh(new THREE.PlaneGeometry(540, 540), matGrass);
       outerGround.rotation.x = -Math.PI / 2;
       outerGround.position.y = -0.05;
@@ -433,7 +471,6 @@
       addTree(28, 46, 1.2);
 
       // --- 2. 西棟・東棟（1F〜3F・Z = -22, 幅48, 奥行11） ---
-      // 廊下（南側 Z = -18.3）には外が見える3D窓を配置し、各部屋には出入口ドアと看板を設置
       const floorH = 3.6;
       const wingW = 48;
       const wingD = 11;
@@ -446,18 +483,21 @@
         const hallD = wingD - roomD;
         const roomCenterZ = wingZ - hallD / 2;
         const hallCenterZ = wingZ + hallD / 2;
-        const outerHallZ = wingZ + wingD / 2; // 南側（廊下外側・運動場側）
+        const outerHallZ = wingZ + wingD / 2;
 
         addBox(wingW + 0.6, 0.22, wingD + 0.6, wingX, baseY - 0.1, wingZ, matConcrete, false);
         addBox(wingW, 0.18, wingD, wingX, baseY - 0.02, wingZ, matFloorWood, false);
         addFloorZone(wingX, hallCenterZ, wingW, hallD, baseY, `${floorNum}F 廊下`);
 
-        // 東西妻壁（3D窓付き）
         addWindowedWallX(wingX - wingW / 2, baseY, floorH, wingZ - wingD / 2, wingZ + wingD / 2, 2, true);
         addWindowedWallX(wingX + wingW / 2, baseY, floorH, wingZ - wingD / 2, wingZ + wingD / 2, 2, true);
 
-        // 廊下南側外壁：外（運動場・空）が見える実際の3D窓を並べる
-        addWindowedWallZ(outerHallZ, baseY, floorH, wingX - wingW / 2, wingX + wingW / 2, 12, true, false);
+        // 1Fは正面玄関の通路上（wingX - 1.2 〜 wingX + 1.2）を開けて廊下へ入れるようにする
+        if (floorNum === 1) {
+          addWindowedWallZ(outerHallZ, baseY, floorH, wingX - wingW / 2, wingX + wingW / 2, 12, true, false, wingX - 1.2, wingX + 1.2);
+        } else {
+          addWindowedWallZ(outerHallZ, baseY, floorH, wingX - wingW / 2, wingX + wingW / 2, 12, true, false);
+        }
 
         const segW = wingW / rooms.length;
         rooms.forEach((room, idx) => {
@@ -470,10 +510,8 @@
             addBox(0.2, floorH, roomD, x0, baseY + floorH / 2, roomCenterZ, matWallInt);
           }
 
-          // 部屋北側外壁（3D窓）
           addWindowedWallZ(wingZ - wingD / 2, baseY, floorH, x0, x1, 3, true, false);
 
-          // 廊下と部屋の仕切り壁（ドア開口部＋ドア本体）
           const hallWallZ = roomCenterZ + roomD / 2;
           const doorW = 1.1;
           const leftWallW = Math.max(0.4, (segW - doorW) * 0.45);
@@ -483,11 +521,9 @@
           addBox(rightWallW, floorH, 0.2, x1 - rightWallW / 2, baseY + floorH / 2, hallWallZ, matWallInt);
           addBox(doorW, floorH - 2.25, 0.2, x0 + leftWallW + doorW / 2, baseY + 2.25 + (floorH - 2.25) / 2, hallWallZ, matWallInt);
 
-          // 各部屋にドアを設置
           const doorX = x0 + leftWallW + doorW / 2;
-          addDoorUnit(doorX, baseY, hallWallZ, doorW, 2.2, 0, false);
+          addDoorUnit(doorX, baseY, hallWallZ, doorW, 2.2, 0, false, -1);
 
-          // コンパクトな部屋表
           addSign(room.name, doorX + 0.95, baseY + 2.28, hallWallZ + 0.13, 0, room.isSecurity ? '#4a1515' : '#1e325c', room.sub || '');
 
           if (room.type === 'classroom') {
@@ -506,14 +542,12 @@
           }
         });
 
-        // 階段（1F→2F、2F→3Fへつながる斜路＋踊り場。上りきった先を塞がないように配置）
         if (floorNum < 3) {
           [wingX - 8, wingX + 12].forEach((sxBase) => {
             const rampLen = 4.6;
             const rampAngle = Math.atan2(floorH, rampLen);
             const rampHyp = Math.hypot(rampLen, floorH);
 
-            // 階段スロープ（当たり判定なしにしてスムーズに上り、floorBoxesで高さ追従）
             const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(rampHyp, 0.22, 1.8), matFloorTile);
             rampMesh.position.set(sxBase, baseY + floorH / 2, hallCenterZ);
             rampMesh.rotation.z = rampAngle;
@@ -521,7 +555,6 @@
             rampMesh.receiveShadow = true;
             scene.add(rampMesh);
 
-            // 踏み段の見た目
             const numSteps = 12;
             for (let s = 0; s < numSteps; s++) {
               const t = (s + 0.5) / numSteps;
@@ -531,7 +564,6 @@
               addFloorZone(sx, hallCenterZ, 0.55, 1.9, sy + 0.05, `階段 (${floorNum}F→${floorNum + 1}F)`);
             }
 
-            // 上階踊り場（上りきった先 sxBase + rampLen/2 付近を広く確保）
             addBox(2.2, 0.16, 2.2, sxBase + rampLen / 2 + 0.6, baseY + floorH - 0.08, hallCenterZ, matFloorTile, false);
             addFloorZone(sxBase + rampLen / 2 + 0.6, hallCenterZ, 2.4, 2.4, baseY + floorH, `${floorNum + 1}F 階段踊り場`);
 
@@ -571,14 +603,13 @@
 
       addBox(wingW + 0.8, 0.45, wingD + 0.8, wingX, 3 * floorH + 0.3, wingZ, matRoof, false);
 
-      // 正面玄関（ガラス両開きドア＋庇＋3D窓）
+      // 正面玄関（両開きガラスドア：開閉アニメーション付き）
       addBox(6.4, 0.2, 4.2, wingX, 0.1, -15.6, matFloorTile, false);
       addBox(7.0, 0.35, 4.8, wingX, 3.15, -15.6, matConcrete, false);
       addBox(0.28, 3.0, 0.28, wingX - 3.1, 1.5, -13.5, matConcrete, true);
       addBox(0.28, 3.0, 0.28, wingX + 3.1, 1.5, -13.5, matConcrete, true);
-      // 正面玄関ドア（両開きガラスドア）
-      addDoorUnit(wingX - 0.55, 0.2, -13.6, 1.1, 2.25, 0, true);
-      addDoorUnit(wingX + 0.55, 0.2, -13.6, 1.1, 2.25, 0, true);
+      addDoorUnit(wingX - 0.55, 0.2, -13.6, 1.1, 2.25, 0, true, -1);
+      addDoorUnit(wingX + 0.55, 0.2, -13.6, 1.1, 2.25, 0, true, 1);
       addRealWindow(wingX - 2.1, 1.55, -13.6, 1.4, 1.3, 0, 2);
       addRealWindow(wingX + 2.1, 1.55, -13.6, 1.4, 1.3, 0, 2);
       addFloorZone(wingX, -15.6, 6.4, 4.2, 0.2, '正面玄関');
@@ -598,7 +629,7 @@
       addBox(0.3, gymH, 5.5, gymX - gymW / 2, gymH / 2, gymZ - 5.2, matWallExt, true);
       addBox(0.3, gymH, 5.5, gymX - gymW / 2, gymH / 2, gymZ + 5.2, matWallExt, true);
       addBox(0.3, gymH - 2.6, 5.0, gymX - gymW / 2, 2.6 + (gymH - 2.6) / 2, gymZ, matWallExt, true);
-      addDoorUnit(gymX - gymW / 2, 0.2, gymZ, 1.4, 2.4, Math.PI / 2, true);
+      addDoorUnit(gymX - gymW / 2, 0.2, gymZ, 1.4, 2.4, Math.PI / 2, true, -1);
       addBox(gymW + 0.8, 0.5, gymD + 0.8, gymX, gymH + 0.3, gymZ, matRoof, false);
       addSign('体育館', gymX, 2.8, gymZ + gymD / 2 + 0.15, 0, '#0d224c', '舞川市立桜川小学校');
 
@@ -736,6 +767,16 @@
         if (e.code === 'KeyP') { playerPos.set(-1.1, 0.2, -23.5); playerVel.y = 0; }
         if (e.code === 'KeyG') { playerPos.set(28, 0.2, -22); playerVel.y = 0; }
 
+        // Eキー：近くのドアを手動開閉
+        if (e.code === 'KeyE' && isPlaying) {
+          const eyePos = new THREE.Vector3(playerPos.x, playerPos.y + 1.0, playerPos.z);
+          animatedDoors.forEach(d => {
+            if (d.worldPos.distanceTo(eyePos) < 2.6) {
+              d.toggledOpen = !d.toggledOpen;
+            }
+          });
+        }
+
         if (e.code === 'KeyR') {
           isRaining = !isRaining;
           updateWeather();
@@ -764,6 +805,7 @@
         return { y: bestY, name: currentLoc };
       }
 
+      // 壁＋閉まっているドアの当たり判定
       function checkWallCollision(nextPos) {
         const playerBox = new THREE.Box3(
           new THREE.Vector3(nextPos.x - 0.32, nextPos.y + 0.45, nextPos.z - 0.32),
@@ -771,6 +813,11 @@
         );
         for (const box of wallColliders) {
           if (playerBox.intersectsBox(box)) return true;
+        }
+        for (const d of animatedDoors) {
+          if (d.openAmount < 0.55 && playerBox.intersectsBox(d.closedBox)) {
+            return true;
+          }
         }
         return false;
       }
@@ -785,6 +832,15 @@
         const now = performance.now();
         const dt = Math.min((now - prevTime) / 1000, 0.05);
         prevTime = now;
+
+        // ドア開閉アニメーション更新（接近時に自動で開く＋Eキー手動切替対応）
+        const pCenter = new THREE.Vector3(playerPos.x, playerPos.y + 1.0, playerPos.z);
+        animatedDoors.forEach(d => {
+          const near = d.worldPos.distanceTo(pCenter) < 2.2;
+          const targetOpen = (near || d.toggledOpen) ? 1 : 0;
+          d.openAmount += (targetOpen - d.openAmount) * Math.min(1, dt * 8);
+          d.hingePivot.rotation.y = -d.hingeSide * d.openAmount * 1.35;
+        });
 
         if (timeScale > 0) {
           simMinutes += dt * timeScale;
