@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>桜川小学校警備シミュレーター (Prototype v7)</title>
+  <title>桜川小学校警備シミュレーター (Prototype v8)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
     body { overflow: hidden; background: #111; font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif; color: #fff; }
@@ -88,7 +88,7 @@
       <div class="org-title">SAKURA-GAWA SECURITY SQUAD (S.S.S) / 桜川警備隊</div>
       <h1>桜川小学校警備シミュレーター</h1>
       <p>
-        舞台：舞川市立桜川小学校（踊り場階段集約＆床判定強化版 v7）<br />
+        舞台：舞川市立桜川小学校（踊り場階段集約＆床判定強化版 v8）<br />
         階段を1箇所の踊り場形式に集約して上階開口を確保し、床のすり抜け防止を強化。<br />
         マウス移動（またはドラッグ）＋WASDキーで移動します。
       </p>
@@ -466,14 +466,13 @@
       addTree(28, 46, 1.2);
 
       // --- 2. 西棟・東棟（1F〜3F・Z = -22, 幅48, 奥行11） ---
-      // 階段は1箇所（stairHubX = wingX - 2）に集約し、途中に中間踊り場を設けた折り返し踊り場形式にする
       const floorH = 3.6;
       const wingW = 48;
       const wingD = 11;
       const wingZ = -22;
       const wingX = -8;
-      const stairHubX = wingX - 2; // 集約した階段の中央X座標
-      const stairOpeningW = 4.6;  // 上階床スラブの階段吹き抜け開口幅
+      const stairHubX = wingX - 3.5; // 階段を1箇所に集約（正面玄関 x=-8 から少し左へずらし干渉ゼロに）
+      const stairOpeningW = 5.2;    // 階段吹き抜けのX開口幅（stairHubX - 2.6 〜 stairHubX + 2.6）
 
       function buildSchoolFloor(floorNum, rooms) {
         const baseY = (floorNum - 1) * floorH + 0.2;
@@ -483,44 +482,67 @@
         const hallCenterZ = wingZ + hallD / 2;
         const outerHallZ = wingZ + wingD / 2;
 
-        // 上階床スラブは階段吹き抜け開口（stairHubX ± stairOpeningW/2, hallCenterZ ± 1.3）を避けて分割配置し、階段先が天井/屋根で塞がらないようにする
-        const leftSlabW = (stairHubX - stairOpeningW / 2) - (wingX - wingW / 2);
-        const rightSlabW = (wingX + wingW / 2) - (stairHubX + stairOpeningW / 2);
-        if (leftSlabW > 0.1) {
-          addBox(leftSlabW, 0.2, wingD, wingX - wingW / 2 + leftSlabW / 2, baseY - 0.04, wingZ, matFloorWood, false);
-          addFloorZone(wingX - wingW / 2 + leftSlabW / 2, hallCenterZ, leftSlabW, hallD, baseY, `${floorNum}F 廊下`);
-        }
-        if (rightSlabW > 0.1) {
-          addBox(rightSlabW, 0.2, wingD, stairHubX + stairOpeningW / 2 + rightSlabW / 2, baseY - 0.04, wingZ, matFloorWood, false);
-          addFloorZone(stairHubX + stairOpeningW / 2 + rightSlabW / 2, hallCenterZ, rightSlabW, hallD, baseY, `${floorNum}F 廊下`);
-        }
-        // 開口部の北側（教室側）と南側（廊下外縁側）の床帯
-        const northBandD = (hallCenterZ - 1.3) - (wingZ - wingD / 2);
-        const southBandD = (wingZ + wingD / 2) - (hallCenterZ + 1.3);
-        if (northBandD > 0.1) {
-          addBox(stairOpeningW, 0.2, northBandD, stairHubX, baseY - 0.04, wingZ - wingD / 2 + northBandD / 2, matFloorWood, false);
-        }
-        if (southBandD > 0.1) {
-          addBox(stairOpeningW, 0.2, southBandD, stairHubX, baseY - 0.04, hallCenterZ + 1.3 + southBandD / 2, matFloorWood, false);
-          addFloorZone(stairHubX, hallCenterZ + 1.3 + southBandD / 2, stairOpeningW, southBandD, baseY, `${floorNum}F 廊下`);
-        }
+        // 2F・3Fの床スラブは階段吹き抜け（stairHubX ± 2.6, hallCenterZ ± 1.05）を完全にくり抜く
+        // （木目床だけでなく外周コンクリート帯も開口を塞がないよう分割配置！）
+        const holeX0 = stairHubX - stairOpeningW / 2;
+        const holeX1 = stairHubX + stairOpeningW / 2;
+        const holeZ0 = hallCenterZ - 1.05;
+        const holeZ1 = hallCenterZ + 1.05;
 
-        // 外周張り出しコンクリート帯
-        addBox(wingW + 0.6, 0.22, wingD + 0.6, wingX, baseY - 0.12, wingZ, matConcrete, false);
-
-        addWindowedWallX(wingX - wingW / 2, baseY, floorH, wingZ - wingD / 2, wingZ + wingD / 2, 2, true);
-        addWindowedWallX(wingX + wingW / 2, baseY, floorH, wingZ - wingD / 2, wingZ + wingD / 2, 2, true);
+        const wingX0 = wingX - wingW / 2;
+        const wingX1 = wingX + wingW / 2;
+        const wingZ0 = wingZ - wingD / 2;
+        const wingZ1 = wingZ + wingD / 2;
 
         if (floorNum === 1) {
-          addWindowedWallZ(outerHallZ, baseY, floorH, wingX - wingW / 2, wingX + wingW / 2, 12, true, false, wingX - 1.2, wingX + 1.2);
+          // 1Fは全面床あり
+          addBox(wingW, 0.2, wingD, wingX, baseY - 0.04, wingZ, matFloorWood, false);
+          addBox(wingW + 0.6, 0.22, wingD + 0.6, wingX, baseY - 0.12, wingZ, matConcrete, false);
+          addFloorZone(wingX, hallCenterZ, wingW, hallD, baseY, `${floorNum}F 廊下`);
         } else {
-          addWindowedWallZ(outerHallZ, baseY, floorH, wingX - wingW / 2, wingX + wingW / 2, 12, true, false);
+          // 2F以上：吹き抜け開口を避けて4分割した床板（木目＋コンクリート下地）を設置
+          const leftW = holeX0 - wingX0;
+          const rightW = wingX1 - holeX1;
+          const northD = holeZ0 - wingZ0;
+          const southD = wingZ1 - holeZ1;
+
+          // 左側床
+          addBox(leftW, 0.2, wingD, wingX0 + leftW / 2, baseY - 0.04, wingZ, matFloorWood, false);
+          addBox(leftW + 0.3, 0.22, wingD + 0.6, wingX0 + leftW / 2 - 0.15, baseY - 0.12, wingZ, matConcrete, false);
+          addFloorZone(wingX0 + leftW / 2, hallCenterZ, leftW, hallD, baseY, `${floorNum}F 廊下`);
+
+          // 右側床（階段上りきり到着口は holeX1 = stairHubX + 2.6 からすぐこの床に接続！）
+          addBox(rightW, 0.2, wingD, holeX1 + rightW / 2, baseY - 0.04, wingZ, matFloorWood, false);
+          addBox(rightW + 0.3, 0.22, wingD + 0.6, holeX1 + rightW / 2 + 0.15, baseY - 0.12, wingZ, matConcrete, false);
+          addFloorZone(holeX1 + rightW / 2, hallCenterZ, rightW, hallD, baseY, `${floorNum}F 廊下`);
+
+          // 開口北側（教室側）床
+          addBox(stairOpeningW, 0.2, northD, stairHubX, baseY - 0.04, wingZ0 + northD / 2, matFloorWood, false);
+          addBox(stairOpeningW, 0.22, northD + 0.3, stairHubX, baseY - 0.12, wingZ0 + northD / 2 - 0.15, matConcrete, false);
+
+          // 開口南側（窓際通路）床
+          addBox(stairOpeningW, 0.2, southD, stairHubX, baseY - 0.04, holeZ1 + southD / 2, matFloorWood, false);
+          addBox(stairOpeningW, 0.22, southD + 0.3, stairHubX, baseY - 0.12, holeZ1 + southD / 2 + 0.15, matConcrete, false);
+          addFloorZone(stairHubX, holeZ1 + southD / 2, stairOpeningW, southD, baseY, `${floorNum}F 廊下`);
+
+          // 吹き抜け転落防止手すり（北側・左端）
+          addBox(stairOpeningW, 0.95, 0.07, stairHubX, baseY + 0.48, holeZ0 - 0.04, matHandrail, true);
+          addBox(0.07, 0.95, holeZ1 - holeZ0, holeX0 - 0.04, baseY + 0.48, hallCenterZ, matHandrail, true);
+        }
+
+        addWindowedWallX(wingX0, baseY, floorH, wingZ0, wingZ1, 2, true);
+        addWindowedWallX(wingX1, baseY, floorH, wingZ0, wingZ1, 2, true);
+
+        if (floorNum === 1) {
+          addWindowedWallZ(outerHallZ, baseY, floorH, wingX0, wingX1, 12, true, false, wingX - 1.2, wingX + 1.2);
+        } else {
+          addWindowedWallZ(outerHallZ, baseY, floorH, wingX0, wingX1, 12, true, false);
         }
 
         const segW = wingW / rooms.length;
         rooms.forEach((room, idx) => {
-          const rx = wingX - wingW / 2 + segW * (idx + 0.5);
-          const x0 = wingX - wingW / 2 + segW * idx;
+          const rx = wingX0 + segW * (idx + 0.5);
+          const x0 = wingX0 + segW * idx;
           const x1 = x0 + segW;
           addFloorZone(rx, roomCenterZ, segW, roomD, baseY, `${floorNum}F ${room.name}`);
 
@@ -528,14 +550,13 @@
             addBox(0.2, floorH, roomD, x0, baseY + floorH / 2, roomCenterZ, matWallInt);
           }
 
-          addWindowedWallZ(wingZ - wingD / 2, baseY, floorH, x0, x1, 3, true, false);
+          addWindowedWallZ(wingZ0, baseY, floorH, x0, x1, 3, true, false);
 
           const hallWallZ = roomCenterZ + roomD / 2;
           const doorW = 1.1;
-          // 階段吹き抜け（stairHubX ± 2.3）とドア位置が重ならないよう各部屋ドアを配置
           let doorX = x0 + segW * 0.45;
-          if (Math.abs(doorX - stairHubX) < 2.6) {
-            doorX = (doorX < stairHubX) ? stairHubX - 2.8 : stairHubX + 2.8;
+          if (Math.abs(doorX - stairHubX) < 3.0) {
+            doorX = (doorX < stairHubX) ? stairHubX - 3.2 : stairHubX + 3.2;
             doorX = Math.max(x0 + 0.8, Math.min(x1 - 0.8, doorX));
           }
           const leftWallW = Math.max(0.3, (doorX - doorW / 2) - x0);
@@ -549,7 +570,7 @@
           addSign(room.name, doorX + 0.92, baseY + 2.28, hallWallZ + 0.13, 0, room.isSecurity ? '#4a1515' : '#1e325c', room.sub || '');
 
           if (room.type === 'classroom') {
-            addBox(3.2, 1.1, 0.1, rx, baseY + 1.55, wingZ - wingD / 2 + 0.25, new THREE.MeshStandardMaterial({ color: 0x1e462d }), false);
+            addBox(3.2, 1.1, 0.1, rx, baseY + 1.55, wingZ0 + 0.25, new THREE.MeshStandardMaterial({ color: 0x1e462d }), false);
             for (let r = -1; r <= 1; r++) {
               for (let c = -1; c <= 1; c++) {
                 addBox(0.62, 0.66, 0.44, rx + c * 1.35, baseY + 0.33, roomCenterZ + r * 1.1, matDoor, false);
@@ -564,15 +585,15 @@
           }
         });
 
-        // 集約した1箇所の階段（踊り場形式：前半段 → 中間踊り場 → 後半段）
+        // 集約した1箇所の階段（踊り場形式：前半段 → 中間踊り場 → 後半段 → 上階廊下へ直結）
         if (floorNum < 3) {
           const halfH = floorH / 2;
-          const runLen = 1.9;
+          const runLen = 2.0;
           const landingLen = 1.2;
-          const stairW = 1.6;
+          const stairW = 1.7;
 
-          // 前半階段（baseY → baseY + halfH、X: stairHubX - 2.1 → stairHubX - 0.2）
-          const x1Start = stairHubX - 2.1;
+          // 階段開始: holeX0 (stairHubX - 2.6) → 到着: holeX1 (stairHubX + 2.6) にぴったり一致
+          const x1Start = holeX0;
           const x1Mid = x1Start + runLen;
           const hyp1 = Math.hypot(runLen, halfH);
           const ang1 = Math.atan2(halfH, runLen);
@@ -587,16 +608,16 @@
             const t = (s + 0.5) / 6;
             const sx = x1Start + t * runLen;
             const sy = baseY + t * halfH;
-            addBox(0.34, 0.07, stairW, sx, sy, hallCenterZ, matFloorTile, false, false);
-            addFloorZone(sx, hallCenterZ, 0.45, stairW + 0.2, sy + 0.04, `階段 (${floorNum}F→${floorNum + 1}F)`);
+            addBox(0.36, 0.07, stairW, sx, sy, hallCenterZ, matFloorTile, false, false);
+            addFloorZone(sx, hallCenterZ, 0.55, stairW + 0.3, sy + 0.04, `階段 (${floorNum}F→${floorNum + 1}F)`);
           }
 
-          // 中間踊り場（高さ baseY + halfH、X: x1Mid → x1Mid + landingLen）
+          // 中間踊り場
           const xLandEnd = x1Mid + landingLen;
-          addBox(landingLen, 0.18, stairW + 0.2, (x1Mid + xLandEnd) / 2, baseY + halfH - 0.09, hallCenterZ, matFloorTile, false);
-          addFloorZone((x1Mid + xLandEnd) / 2, hallCenterZ, landingLen + 0.2, stairW + 0.2, baseY + halfH, `階段踊り場 (${floorNum}F中)`);
+          addBox(landingLen, 0.18, stairW, (x1Mid + xLandEnd) / 2, baseY + halfH - 0.09, hallCenterZ, matFloorTile, false);
+          addFloorZone((x1Mid + xLandEnd) / 2, hallCenterZ, landingLen + 0.3, stairW + 0.3, baseY + halfH, `階段踊り場 (${floorNum}F中)`);
 
-          // 後半階段（baseY + halfH → baseY + floorH、X: xLandEnd → xLandEnd + runLen）
+          // 後半階段（上りきった x2End = holeX1 で2F/3F廊下床と段差ゼロで接続）
           const x2End = xLandEnd + runLen;
           const hyp2 = Math.hypot(runLen, halfH);
           const ang2 = Math.atan2(halfH, runLen);
@@ -611,17 +632,13 @@
             const t = (s + 0.5) / 6;
             const sx = xLandEnd + t * runLen;
             const sy = baseY + halfH + t * halfH;
-            addBox(0.34, 0.07, stairW, sx, sy, hallCenterZ, matFloorTile, false, false);
-            addFloorZone(sx, hallCenterZ, 0.45, stairW + 0.2, sy + 0.04, `階段 (${floorNum}F→${floorNum + 1}F)`);
+            addBox(0.36, 0.07, stairW, sx, sy, hallCenterZ, matFloorTile, false, false);
+            addFloorZone(sx, hallCenterZ, 0.55, stairW + 0.3, sy + 0.04, `階段 (${floorNum}F→${floorNum + 1}F)`);
           }
 
-          // 上階到着踊り場（baseY + floorH）
-          addBox(1.2, 0.18, stairW + 0.2, x2End + 0.5, baseY + floorH - 0.09, hallCenterZ, matFloorTile, false);
-          addFloorZone(x2End + 0.5, hallCenterZ, 1.4, stairW + 0.2, baseY + floorH, `${floorNum + 1}F 階段踊り場`);
-
           // 手すり
-          addBox(hyp1 + landingLen + hyp2, 0.85, 0.07, stairHubX, baseY + floorH / 2 + 0.55, hallCenterZ - stairW / 2 - 0.05, matHandrail, false);
-          addBox(hyp1 + landingLen + hyp2, 0.85, 0.07, stairHubX, baseY + floorH / 2 + 0.55, hallCenterZ + stairW / 2 + 0.05, matHandrail, false);
+          addBox(stairOpeningW, 0.85, 0.07, stairHubX, baseY + floorH / 2 + 0.55, hallCenterZ - stairW / 2 - 0.04, matHandrail, false);
+          addBox(stairOpeningW, 0.85, 0.07, stairHubX, baseY + floorH / 2 + 0.55, hallCenterZ + stairW / 2 + 0.04, matHandrail, false);
         }
       }
 
@@ -813,9 +830,9 @@
           overlay.style.display = 'flex';
           if (document.pointerLockElement) document.exitPointerLock();
         }
-        if (e.code === 'Digit1') { playerPos.set(-8, 0.2, -18.5); playerVel.y = 0; }
-        if (e.code === 'Digit2') { playerPos.set(-8, floorH + 0.2, -18.5); playerVel.y = 0; }
-        if (e.code === 'Digit3') { playerPos.set(-8, floorH * 2 + 0.2, -18.5); playerVel.y = 0; }
+        if (e.code === 'Digit1') { playerPos.set(0, 0.2, -18.5); playerVel.y = 0; }
+        if (e.code === 'Digit2') { playerPos.set(0, floorH + 0.2, -18.5); playerVel.y = 0; }
+        if (e.code === 'Digit3') { playerPos.set(0, floorH * 2 + 0.2, -18.5); playerVel.y = 0; }
         if (e.code === 'KeyP') { playerPos.set(-1.1, 0.2, -23.5); playerVel.y = 0; }
         if (e.code === 'KeyG') { playerPos.set(28, 0.2, -22); playerVel.y = 0; }
 
@@ -842,14 +859,13 @@
       });
       document.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
-      // 床判定の厳密化（足元基準＋階段段差追従＋すり抜け防止）
+      // 2F・3F床のすり抜け防止を強化した地面高さ判定
       function getGroundHeight(x, y, z) {
         let bestY = 0;
         let currentLoc = '運動場・校舎前';
         for (const f of floorBoxes) {
-          if (x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ) {
-            // 現在高さより少し上（段差・踊り場最大0.65mまで）または足元付近（0.45m以下）の床を優先
-            if (f.y <= y + 0.65 && f.y >= bestY) {
+          if (x >= f.minX - 0.12 && x <= f.maxX + 0.12 && z >= f.minZ - 0.12 && z <= f.maxZ + 0.12) {
+            if (f.y <= y + 0.85 && f.y >= bestY) {
               bestY = f.y;
               currentLoc = f.name;
             }
@@ -922,8 +938,7 @@
           if (keys['KeyA'] || keys['ArrowLeft']) move.sub(right);
           if (move.lengthSq() > 0) move.normalize().multiplyScalar(speed * dt);
 
-          // サブステップ移動（高速移動・階段移動時のすり抜け防止）
-          const steps = 3;
+          const steps = 4;
           const stepMoveX = move.x / steps;
           const stepMoveZ = move.z / steps;
           for (let i = 0; i < steps; i++) {
@@ -935,9 +950,8 @@
             tryZ.z += stepMoveZ;
             if (!checkWallCollision(tryZ)) playerPos.z = tryZ.z;
 
-            // 階段や踊り場に乗った際、床高さに合わせて自然に足元を持ち上げる
             const stepGround = getGroundHeight(playerPos.x, playerPos.y, playerPos.z);
-            if (playerPos.y < stepGround.y && stepGround.y - playerPos.y <= 0.45 && playerVel.y <= 0) {
+            if (playerPos.y < stepGround.y && stepGround.y - playerPos.y <= 0.65 && playerVel.y <= 0) {
               playerPos.y = stepGround.y;
               playerVel.y = 0;
               canJump = true;
