@@ -767,12 +767,6 @@
         };
         floorBoxes.push(bridgeFloorZone);
 
-        const bridgeCollider = new THREE.Box3(
-          new THREE.Vector3(x - width / 2, baseY - 0.25, zNorth),
-          new THREE.Vector3(x + width / 2, baseY + 1.15, zSouth)
-        );
-        wallColliders.push(bridgeCollider);
-
         interactables.push({
           kind: 'drawbridge',
           pos: new THREE.Vector3(x, baseY + 1.0, zNorth + 1.2),
@@ -780,7 +774,6 @@
           gateNorth,
           gateSouth,
           bridgeFloorZone,
-          bridgeCollider,
           raisedAmount: 0,
           gateAmount: 0,
           isRaised: false,
@@ -1355,7 +1348,7 @@
         }
       }
 
-      // 階段スロープを当たり判定込みで構築し、2F・3Fへ確実に登り降りできるように修正
+      // 階段スロープを自然な見た目＆スムーズな登り降りに調整
       function buildStairwellTower(stairX, baseY, floorH, zNorth, zSouth, floorNum, labelPrefix) {
         const stairW = 4.6;
         const x0 = stairX - stairW / 2;
@@ -1381,18 +1374,12 @@
           const lane1X = stairX - 1.05;
           const hyp1 = Math.hypot(runLenZ, halfH);
           const ang1 = Math.atan2(halfH, runLenZ);
-          const ramp1 = new THREE.Mesh(new THREE.BoxGeometry(runW, 0.28, hyp1), matFloorTile);
+          const ramp1 = new THREE.Mesh(new THREE.BoxGeometry(runW, 0.24, hyp1), matFloorTile);
           ramp1.position.set(lane1X, baseY + halfH / 2, (startZ + (landZ + 0.65)) / 2);
           ramp1.rotation.x = ang1;
           ramp1.castShadow = true;
           ramp1.receiveShadow = true;
           scene.add(ramp1);
-          wallColliders.push(new THREE.Box3().setFromObject(ramp1));
-
-          for (let s = 0; s < 8; s++) {
-            const t = (s + 0.5) / 8;
-            addBox(runW, 0.06, 0.30, lane1X, baseY + t * halfH, startZ - t * runLenZ, matFloorTile, false, false);
-          }
 
           stairRamps.push({
             axis: 'z',
@@ -1405,8 +1392,7 @@
             label: `${labelPrefix}階段 (${floorNum}F→${floorNum + 1}F)`
           });
 
-          const midLanding = addBox(stairW - 0.2, 0.28, 1.45, stairX, baseY + halfH - 0.12, landZ, matFloorTile, false);
-          wallColliders.push(new THREE.Box3().setFromObject(midLanding));
+          addBox(stairW - 0.2, 0.26, 1.45, stairX, baseY + halfH - 0.12, landZ, matFloorTile, false);
           stairRamps.push({
             axis: 'flat',
             minX: x0 + 0.15,
@@ -1419,18 +1405,12 @@
           });
 
           const lane2X = stairX + 1.05;
-          const ramp2 = new THREE.Mesh(new THREE.BoxGeometry(runW, 0.28, hyp1), matFloorTile);
+          const ramp2 = new THREE.Mesh(new THREE.BoxGeometry(runW, 0.24, hyp1), matFloorTile);
           ramp2.position.set(lane2X, baseY + halfH + halfH / 2, (startZ + (landZ + 0.65)) / 2);
           ramp2.rotation.x = -ang1;
           ramp2.castShadow = true;
           ramp2.receiveShadow = true;
           scene.add(ramp2);
-          wallColliders.push(new THREE.Box3().setFromObject(ramp2));
-
-          for (let s = 0; s < 8; s++) {
-            const t = (s + 0.5) / 8;
-            addBox(runW, 0.06, 0.30, lane2X, baseY + halfH + t * halfH, (landZ + 0.65) + t * runLenZ, matFloorTile, false, false);
-          }
 
           stairRamps.push({
             axis: 'z',
@@ -1490,7 +1470,7 @@
             if (op0 > cursor + 0.1) {
               addWindowedWallZ(zSouth, baseY, floorH, cursor, op0, Math.max(1, Math.round((op0 - cursor) / 3.5)), true, false);
             }
-            addBox(op1 - op0, floorH - 2.35, 0.26, (op0 + op1) / 2, baseY + 2.35 + (floorH - 2.35) / 2, zSouth, matWallExt, true);
+            addBox(op1 - op0, floorH - 2.35, 0.26, (op0 + op1) / 2, baseY + 2.35 + (floorH - 2.35) / 2, zSouth, matWallExt, false);
             cursor = op1;
           });
           if (x1 > cursor + 0.1) {
@@ -1533,7 +1513,7 @@
                 if (segStart > nCursor + 0.05) {
                   addWindowedWallZ(zNorth, baseY, floorH, nCursor, segStart, Math.max(1, Math.round((segStart - nCursor) / 2.2)), true, false);
                 }
-                addBox(segEnd - segStart, floorH - 2.35, 0.26, (segStart + segEnd) / 2, baseY + 2.35 + (floorH - 2.35) / 2, zNorth, matWallExt, true);
+                addBox(segEnd - segStart, floorH - 2.35, 0.26, (segStart + segEnd) / 2, baseY + 2.35 + (floorH - 2.35) / 2, zNorth, matWallExt, false);
                 nCursor = segEnd;
               });
               if (rx1 > nCursor + 0.05) {
@@ -2164,7 +2144,7 @@
         for (const r of stairRamps) {
           if (r.axis === 'flat') {
             if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) {
-              if (Math.abs(y - r.startY) <= 1.55) {
+              if (Math.abs(y - r.startY) <= 1.65) {
                 return { y: r.startY, name: r.label, isStair: true };
               }
             }
@@ -2172,7 +2152,7 @@
             const zMin = Math.min(r.startCoord, r.endCoord);
             const zMax = Math.max(r.startCoord, r.endCoord);
             if (x >= r.minX && x <= r.maxX && z >= zMin && z <= zMax) {
-              if (y >= Math.min(r.startY, r.endY) - 1.1 && y <= Math.max(r.startY, r.endY) + 1.1) {
+              if (y >= Math.min(r.startY, r.endY) - 1.2 && y <= Math.max(r.startY, r.endY) + 1.2) {
                 const denom = r.endCoord - r.startCoord;
                 const t = Math.max(0, Math.min(1, (z - r.startCoord) / denom));
                 const rampY = r.startY + (r.endY - r.startY) * t;
@@ -2190,7 +2170,7 @@
           if (f.active === false) continue;
           if (x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ) {
             const diff = Math.abs(y - f.y);
-            if (f.y <= y + 0.95 && diff < bestDiff) {
+            if (f.y <= y + 1.05 && diff < bestDiff) {
               bestDiff = diff;
               bestY = f.y;
               currentLoc = f.name;
@@ -2202,14 +2182,14 @@
 
       function checkWallCollision(nextPos) {
         const playerBox = new THREE.Box3(
-          new THREE.Vector3(nextPos.x - 0.26, nextPos.y + 0.30, nextPos.z - 0.26),
-          new THREE.Vector3(nextPos.x + 0.26, nextPos.y + 1.65, nextPos.z + 0.26)
+          new THREE.Vector3(nextPos.x - 0.25, nextPos.y + 0.35, nextPos.z - 0.25),
+          new THREE.Vector3(nextPos.x + 0.25, nextPos.y + 1.65, nextPos.z + 0.25)
         );
         for (const box of wallColliders) {
           if (playerBox.intersectsBox(box)) return true;
         }
         for (const item of interactables) {
-          if (item.kind === 'drawbridge' && item.raisedAmount > 0.02) {
+          if (item.kind === 'drawbridge' && item.raisedAmount > 0.03) {
             const midZ = (item.bridgeFloorZone.minZ + item.bridgeFloorZone.maxZ) / 2;
             const raisedBox = new THREE.Box3(
               new THREE.Vector3(item.bridgeFloorZone.minX, item.bridgeFloorZone.y, midZ - 0.35),
@@ -2255,7 +2235,7 @@
           }
         });
 
-        let anyBridgeMovingOrRaised = false;
+        let anyBridgeMoving = false;
         interactables.forEach(item => {
           if (item.kind === 'drawbridge') {
             const targetRaise = item.isRaised ? 1 : 0;
@@ -2267,9 +2247,10 @@
             }
             item.hingeGroup.rotation.x = -item.raisedAmount * (Math.PI * 0.42);
 
-            const gateActive = item.isRaised || item.raisedAmount > 0.005;
+            const isMoving = Math.abs(targetRaise - item.raisedAmount) > 0.0005;
+            const gateActive = isMoving || (item.isRaised && item.raisedAmount > 0.01);
             const targetGate = gateActive ? 1 : 0;
-            item.gateAmount += (targetGate - item.gateAmount) * Math.min(1, dt * 2.5);
+            item.gateAmount += (targetGate - item.gateAmount) * Math.min(1, dt * 4.0);
 
             const lowerAngle = -Math.PI * 0.46;
             const blinkOn = gateActive && (Math.floor(now / 260) % 2 === 0);
@@ -2279,7 +2260,7 @@
             });
 
             if (gateActive) {
-              anyBridgeMovingOrRaised = true;
+              anyBridgeMoving = true;
             }
           } else if (item.kind === 'toilet_door') {
             const target = item.locked ? 0 : (item.toggledOpen ? 1.0 : (isRaining ? 0 : 0.35));
@@ -2315,7 +2296,7 @@
           }
         });
 
-        if (isPlaying && anyBridgeMovingOrRaised) {
+        if (isPlaying && anyBridgeMoving) {
           alarmSoundTimer -= dt;
           if (alarmSoundTimer <= 0) {
             playBridgeAlarmBeep();
@@ -2404,7 +2385,7 @@
 
             if (!inWater) {
               const g = getGroundHeight(playerPos.x, playerPos.y, playerPos.z);
-              if (g.isStair || (playerPos.y < g.y && g.y - playerPos.y <= 1.05)) {
+              if (g.isStair || (playerPos.y < g.y && g.y - playerPos.y <= 1.15)) {
                 playerPos.y = g.y;
                 playerVel.y = 0;
                 canJump = true;
