@@ -931,7 +931,8 @@
         const x1 = stairX + stairW / 2;
         const zCenter = (zNorth + zSouth) / 2;
 
-        // 左右の壁で教室・特別教室と完全に隔離
+        // 北側外壁（階段室奥の壁・窓付き）および左右の内壁で完全に囲む
+        addWindowedWallZ(zNorth, baseY, floorH, x0, x1, 2, true, false);
         addBox(0.22, floorH, zSouth - zNorth, x0, baseY + floorH / 2, zCenter, matWallInt, true);
         addBox(0.22, floorH, zSouth - zNorth, x1, baseY + floorH / 2, zCenter, matWallInt, true);
 
