@@ -842,7 +842,6 @@
         pianoGroup.position.set(x, baseY, z);
         pianoGroup.rotation.y = rotY;
 
-        // 本体キャビネット・側面・鍵盤蓋・譜面台・鍵盤・ペダル・ベンチ
         const body = new THREE.Mesh(new THREE.BoxGeometry(1.52, 1.16, 0.62), matPianoBlack);
         body.position.set(0, 0.58, 0);
         body.castShadow = true;
@@ -893,6 +892,118 @@
         });
       }
 
+      // 給食室設備：蓋付き回転釜・調理台・食器台
+      function addKitchenKettle(x, baseY, z, label = '回転釜（蓋付き）') {
+        const kettleGroup = new THREE.Group();
+        kettleGroup.position.set(x, baseY, z);
+
+        // 傾動脚（左右）
+        const legL = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.78, 0.65), matChrome);
+        legL.position.set(-0.62, 0.39, 0);
+        const legR = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.78, 0.65), matChrome);
+        legR.position.set(0.62, 0.39, 0);
+        const tiltHandle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.36), matMetalDark);
+        tiltHandle.position.set(0.72, 0.85, 0.22);
+
+        // 釜本体（ステンレス円筒）
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.44, 0.68, 24), matChrome);
+        pot.position.set(0, 0.92, 0);
+        pot.castShadow = true;
+
+        // 蓋ヒンジ＆蓋本体
+        const lidPivot = new THREE.Group();
+        lidPivot.position.set(0, 1.26, -0.52);
+        const lidDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.06, 24), matChrome);
+        lidDisc.position.set(0, 0.03, 0.52);
+        const lidKnob = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.08), matMetalDark);
+        lidKnob.position.set(0, 0.08, 0.96);
+        lidPivot.add(lidDisc, lidKnob);
+
+        kettleGroup.add(legL, legR, tiltHandle, pot, lidPivot);
+        scene.add(kettleGroup);
+        wallColliders.push(new THREE.Box3().setFromObject(kettleGroup));
+
+        interactables.push({
+          kind: 'kettle_lid',
+          pos: new THREE.Vector3(x, baseY + 1.1, z + 0.65),
+          lidPivot,
+          lidOpen: false,
+          label
+        });
+      }
+
+      function addKitchenPrepCounter(x, baseY, z, width = 3.2) {
+        const counterGroup = new THREE.Group();
+        counterGroup.position.set(x, baseY, z);
+
+        // ステンレス天板・下部棚・脚
+        const top = new THREE.Mesh(new THREE.BoxGeometry(width, 0.06, 0.85), matChrome);
+        top.position.set(0, 0.82, 0);
+        top.castShadow = true;
+        const lowerShelf = new THREE.Mesh(new THREE.BoxGeometry(width - 0.16, 0.04, 0.72), matChrome);
+        lowerShelf.position.set(0, 0.22, 0);
+
+        const legPositions = [-width / 2 + 0.1, 0, width / 2 - 0.1];
+        legPositions.forEach(lx => {
+          const fLeg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.80, 0.05), matChrome);
+          fLeg.position.set(lx, 0.40, 0.36);
+          const bLeg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.80, 0.05), matChrome);
+          bLeg.position.set(lx, 0.40, -0.36);
+          counterGroup.add(fLeg, bLeg);
+        });
+
+        // シンク槽＆蛇口
+        const sinkBasin = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.18, 0.56), matMetalDark);
+        sinkBasin.position.set(-width * 0.28, 0.76, 0);
+        const faucet = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.26, 0.04), matChrome);
+        faucet.position.set(-width * 0.28, 0.96, -0.28);
+
+        // まな板・調理バット
+        const board = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.03, 0.30), matBlanket);
+        board.position.set(width * 0.14, 0.865, 0.06);
+        const tray = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.05, 0.36), matChrome);
+        tray.position.set(width * 0.34, 0.875, -0.05);
+
+        counterGroup.add(top, lowerShelf, sinkBasin, faucet, board, tray);
+        scene.add(counterGroup);
+        wallColliders.push(new THREE.Box3().setFromObject(counterGroup));
+      }
+
+      function addDishRackStation(x, baseY, z, width = 2.6) {
+        const rackGroup = new THREE.Group();
+        rackGroup.position.set(x, baseY, z);
+
+        // 食器台フレーム・棚板・積み重ねられた食器類
+        const topDeck = new THREE.Mesh(new THREE.BoxGeometry(width, 0.05, 0.75), matChrome);
+        topDeck.position.set(0, 0.85, 0);
+        topDeck.castShadow = true;
+        const midShelf = new THREE.Mesh(new THREE.BoxGeometry(width - 0.1, 0.04, 0.68), matChrome);
+        midShelf.position.set(0, 0.48, 0);
+        const botShelf = new THREE.Mesh(new THREE.BoxGeometry(width - 0.1, 0.04, 0.68), matChrome);
+        botShelf.position.set(0, 0.14, 0);
+
+        [-width / 2 + 0.08, width / 2 - 0.08].forEach(lx => {
+          [-0.32, 0.32].forEach(lz => {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.45, 0.05), matChrome);
+            post.position.set(lx, 0.725, lz);
+            rackGroup.add(post);
+          });
+        });
+
+        for (let s = 0; s < 5; s++) {
+          const sx = -0.6 + s * 0.3;
+          const plateStack = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.10, 0.14, 16), matCeramic);
+          plateStack.position.set(sx, 0.94, 0.05);
+          const bowlStack = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.12, 16), matBlanket);
+          bowlStack.position.set(sx, 0.56, -0.04);
+          rackGroup.add(plateStack, bowlStack);
+        }
+
+        rackGroup.add(topDeck, midShelf, botShelf);
+        scene.add(rackGroup);
+        wallColliders.push(new THREE.Box3().setFromObject(rackGroup));
+      }
+
       // 立体的な樹木・桜並木・花壇（幹・枝・複数葉房・花壇枠）
       function addTree(x, z, scale = 1, isSakura = false) {
         const treeGroup = new THREE.Group();
@@ -937,12 +1048,10 @@
       }
 
       function addFlowerBed(x, z, w, d) {
-        // 縁石枠
         addBox(w, 0.28, 0.22, x, 0.14, z - d / 2, matConcrete, true);
         addBox(w, 0.28, 0.22, x, 0.14, z + d / 2, matConcrete, true);
         addBox(0.22, 0.28, d, x - w / 2, 0.14, z, matConcrete, true);
         addBox(0.22, 0.28, d, x + w / 2, 0.14, z, matConcrete, true);
-        // 土と低木・花
         addBox(w - 0.2, 0.18, d - 0.2, x, 0.09, z, matGround, false, false);
 
         const cols = Math.max(2, Math.floor((w - 0.8) / 1.2));
@@ -976,7 +1085,7 @@
         addSittableChair(x, baseY, z + 0.34, 0, '生徒用椅子');
       }
 
-      // 部屋内部の家具を配置する共通関数（教室は黒板・教卓・生徒机を廊下側/教卓側に正しく配置）
+      // 部屋内部の家具を配置する共通関数
       function populateRoomFurniture(room, x0, x1, baseY, roomCenterZ, wingZ0, hallWallZ, doorX, floorNum) {
         const rx = (x0 + x1) / 2;
         const w = x1 - x0;
@@ -999,6 +1108,16 @@
               addStudentDeskSet(dx, baseY, dz);
             }
           }
+        } else if (room.type === 'kitchen') {
+          // 給食室天井（屋根）
+          addBox(w + 0.2, 0.22, hallWallZ - wingZ0 + 0.2, rx, baseY + 3.55, roomCenterZ, matRoof, false);
+          // 回転釜（蓋付き）2基
+          addKitchenKettle(rx - 2.4, baseY, wingZ0 + 1.5, '回転釜1（蓋付き）');
+          addKitchenKettle(rx - 0.5, baseY, wingZ0 + 1.5, '回転釜2（蓋付き）');
+          // 調理台
+          addKitchenPrepCounter(rx + 2.2, baseY, wingZ0 + 1.3, 3.2);
+          // 食器台
+          addDishRackStation(rx + 2.2, baseY, hallWallZ - 1.1, 2.8);
         } else if (room.type === 'security') {
           addBox(3.0, 0.78, 0.95, rx, baseY + 0.39, wingZ0 + 1.35, matMetalDark, true);
           addInteractiveDrawer(rx - 0.65, baseY + 0.60, wingZ0 + 1.35, 0.90, 0, '警備室デスク引き出し（左）');
@@ -1109,12 +1228,10 @@
         const zCenter = (zNorth + zSouth) / 2;
         const depthLen = zSouth - zNorth;
 
-        // 階段室床・下地基礎（緑の草地が突き抜けないよう十分な厚みを確保）
         addBox(stairW + 0.4, 0.36, depthLen + 0.4, stairX, baseY - 0.14, zCenter, matConcrete, false);
         addBox(stairW, 0.22, depthLen, stairX, baseY - 0.04, zCenter, matFloorTile, false);
         addFloorZone(stairX, zCenter, stairW + 0.2, depthLen + 0.2, baseY, `${labelPrefix}${floorNum}F 中央階段ホール`, floorNum);
 
-        // 北側外壁（階段室奥の壁・窓付き）および左右の内壁で完全に囲む
         addWindowedWallZ(zNorth, baseY, floorH, x0, x1, 2, true, false);
         addBox(0.22, floorH, depthLen, x0, baseY + floorH / 2, zCenter, matWallInt, true);
         addBox(0.22, floorH, depthLen, x1, baseY + floorH / 2, zCenter, matWallInt, true);
@@ -1126,7 +1243,6 @@
           const startZ = zSouth - 0.45;
           const runLenZ = startZ - (landZ + 0.65);
 
-          // 上り前半（南→北：左レーン x = stairX - 1.05）
           const lane1X = stairX - 1.05;
           const hyp1 = Math.hypot(runLenZ, halfH);
           const ang1 = Math.atan2(halfH, runLenZ);
@@ -1153,7 +1269,6 @@
             label: `${labelPrefix}階段 (${floorNum}F→${floorNum + 1}F)`
           });
 
-          // 踊り場（北側）
           addBox(stairW - 0.2, 0.28, 1.45, stairX, baseY + halfH - 0.12, landZ, matFloorTile, false);
           stairRamps.push({
             axis: 'flat',
@@ -1166,7 +1281,6 @@
             label: `${labelPrefix}階段踊り場 (${floorNum}F中)`
           });
 
-          // 上り後半（北→南：右レーン x = stairX + 1.05）
           const lane2X = stairX + 1.05;
           const ramp2 = new THREE.Mesh(new THREE.BoxGeometry(runW, 0.28, hyp1), matFloorTile);
           ramp2.position.set(lane2X, baseY + halfH + halfH / 2, (startZ + (landZ + 0.65)) / 2);
@@ -1193,7 +1307,7 @@
         }
       }
 
-      // 校舎棟（本館・南舎共通ビルダー：配置図通り左翼・中央階段室・右翼・南側廊下）
+      // 校舎棟（本館・南舎共通ビルダー）
       function buildWingBuilding(cfg) {
         const { floorNum, floorH, centerX, zNorth, totalW, roomD, hallD, stairX, stairW, leftRooms, rightRooms, bldgName, southOpenings = [] } = cfg;
         const baseY = (floorNum - 1) * floorH + 0.2;
@@ -1207,7 +1321,6 @@
         const stX0 = stairX - stairW / 2;
         const stX1 = stairX + stairW / 2;
 
-        // 廊下床（左側・右側・階段前を隙間なく構築＋厚い床下地）
         const leftSpanW = stX0 - x0;
         const rightSpanW = x1 - stX1;
 
@@ -1216,27 +1329,22 @@
           addBox(totalW, 0.2, hallD, centerX, baseY - 0.04, hallCenterZ, matFloorWood, false);
           addFloorZone(centerX, hallCenterZ, totalW + 0.4, hallD + 0.4, baseY, `${bldgName}${floorNum}F 廊下`, floorNum);
         } else {
-          // 左側廊下
           addBox(leftSpanW + 0.3, 0.32, hallD + 0.4, x0 + leftSpanW / 2, baseY - 0.14, hallCenterZ, matConcrete, false);
           addBox(leftSpanW, 0.2, hallD, x0 + leftSpanW / 2, baseY - 0.04, hallCenterZ, matFloorWood, false);
           addFloorZone(x0 + leftSpanW / 2, hallCenterZ, leftSpanW + 0.3, hallD + 0.4, baseY, `${bldgName}${floorNum}F 廊下`, floorNum);
 
-          // 右側廊下
           addBox(rightSpanW + 0.3, 0.32, hallD + 0.4, stX1 + rightSpanW / 2, baseY - 0.14, hallCenterZ, matConcrete, false);
           addBox(rightSpanW, 0.2, hallD, stX1 + rightSpanW / 2, baseY - 0.04, hallCenterZ, matFloorWood, false);
           addFloorZone(stX1 + rightSpanW / 2, hallCenterZ, rightSpanW + 0.3, hallD + 0.4, baseY, `${bldgName}${floorNum}F 廊下`, floorNum);
 
-          // 階段室前の南側通路帯（zHallWall 〜 zSouth）
           addBox(stairW + 0.2, 0.32, hallD + 0.4, stairX, baseY - 0.14, hallCenterZ, matConcrete, false);
           addBox(stairW, 0.2, hallD, stairX, baseY - 0.04, hallCenterZ, matFloorWood, false);
           addFloorZone(stairX, hallCenterZ, stairW + 0.3, hallD + 0.3, baseY, `${bldgName}${floorNum}F 階段前廊下`, floorNum);
         }
 
-        // 左右外壁
         addWindowedWallX(x0, baseY, floorH, zNorth, zSouth, 2, true);
         addWindowedWallX(x1, baseY, floorH, zNorth, zSouth, 2, true);
 
-        // 南側外壁（開口部がある場合は隙間を空ける）
         if (southOpenings.length === 0) {
           addWindowedWallZ(zSouth, baseY, floorH, x0, x1, 14, true, false);
         } else {
@@ -1253,15 +1361,12 @@
           }
         }
 
-        // 照明
         for (let lx = x0 + 3.5; lx <= x1 - 3.5; lx += 7.5) {
           addBox(1.1, 0.04, 0.32, lx, baseY + floorH - 0.04, hallCenterZ, new THREE.MeshBasicMaterial({ color: 0xfef9c3 }), false, false);
         }
 
-        // 独立階段室（zNorth 〜 zHallWall の間にすっぽり収める）
         buildStairwellTower(stairX, baseY, floorH, zNorth, zHallWall, floorNum, bldgName);
 
-        // 部屋群の構築ヘルパー（外周のみ窓を設置し、廊下側壁は黒板・ドア用壁として構築）
         function buildRoomGroup(rooms, grpX0, grpX1) {
           const totalWeight = rooms.reduce((acc, r) => acc + (r.weight || 1), 0);
           let curX = grpX0;
@@ -1272,7 +1377,6 @@
             const rx = (rx0 + rx1) / 2;
             curX = rx1;
 
-            // 厚い床下地・床板・床判定
             addBox(rw + 0.2, 0.36, roomD + 0.2, rx, baseY - 0.16, roomCenterZ, matConcrete, false);
             addBox(rw, 0.2, roomD, rx, baseY - 0.04, roomCenterZ, matFloorWood, false);
             addFloorZone(rx, roomCenterZ, rw + 0.2, roomD + 0.3, baseY, `${bldgName}${floorNum}F ${room.name}`, floorNum);
@@ -1281,10 +1385,8 @@
               addBox(0.2, floorH, roomD, rx0, baseY + floorH / 2, roomCenterZ, matWallInt, true);
             }
 
-            // 北側窓壁（外周側）
             addWindowedWallZ(zNorth, baseY, floorH, rx0, rx1, Math.max(1, Math.round(rw / 2.2)), true, false);
 
-            // 廊下側壁＆ドア（窓なし壁＋ドア開口）
             const doorW = 1.2;
             const doorX = rx;
             const lw = Math.max(0.2, (doorX - doorW / 2) - rx0);
@@ -1341,6 +1443,7 @@
         floorNum: 2, floorH, centerX: mainCenterX, zNorth: mainZNorth, totalW: mainW,
         roomD: mainRoomD, hallD: mainHallD, stairX: mainStairX, stairW: mainStairW,
         bldgName: '本館 ',
+        southOpenings: [[0.2, 4.8]],
         leftRooms: [
           { name: '2年1組', type: 'classroom', weight: 1.8 },
           { name: '1年1組', type: 'classroom', weight: 1.8 },
@@ -1400,7 +1503,7 @@
       addDoorUnit(entX + 0.6, 0.2, annexZ1, 1.2, 2.25, 0, true, 1, false, false, '正面玄関右扉');
       addSign('児童昇降口・正面玄関', entX, 2.8, annexZ1 + 0.15, 0, '#1e325c', '舞川市立桜川小学校');
 
-      // 右張り出し：給食室
+      // 右張り出し：給食室（屋根・回転釜・調理台・食器台）
       const lunchX = 14.0, lunchW = 11.5;
       addBox(lunchW + 0.4, 0.36, annexD + 0.4, lunchX, 0.04, (annexZ0 + annexZ1) / 2, matConcrete, false);
       addBox(lunchW, 0.2, annexD, lunchX, 0.16, (annexZ0 + annexZ1) / 2, matFloorTile, false);
@@ -1410,22 +1513,25 @@
       addWindowedWallZ(annexZ1, 0.2, floorH, lunchX - lunchW / 2, lunchX + lunchW / 2, 4, true, false);
       addDoorUnit(lunchX - 2.5, 0.2, annexZ0, 1.2, 2.2, 0, false, -1, true, false, '給食室');
       addSign('給食室', lunchX - 1.5, 2.45, annexZ0 - 0.14, Math.PI, '#7f1d1d');
-      addBox(lunchW + 0.4, 0.35, annexD + 0.4, (g3X + lunchX) / 2, 0.2 + floorH + 0.17, (annexZ0 + annexZ1) / 2, matRoof, false);
+      addBox(lunchW + 0.5, 0.35, annexD + 0.5, lunchX, 0.2 + floorH + 0.17, (annexZ0 + annexZ1) / 2, matRoof, false);
+      populateRoomFurniture({ name: '給食室', type: 'kitchen' }, lunchX - lunchW / 2, lunchX + lunchW / 2, 0.2, (annexZ0 + annexZ1) / 2, annexZ0, annexZ1, lunchX - 2.5, 1);
 
-      // 本館と南舎の間の連絡通路＆屋根付き渡り廊下
+      // 本館と南舎の間の連絡通路＆2F空中渡り廊下
       const plazaZ0 = annexZ1; // -17.8
       const plazaZ1 = -13.0;
       const plazaCenterZ = (plazaZ0 + plazaZ1) / 2;
       addBox(56, 0.24, plazaZ1 - plazaZ0, 0, 0.08, plazaCenterZ, matAsphalt, false, false);
       addFloorZone(0, plazaCenterZ, 56, plazaZ1 - plazaZ0 + 0.5, 0.2, '正面玄関前・連絡通路', 1);
 
-      // 本館〜南舎 渡り廊下（X = 2.5 付近、Z = -17.8 〜 -13.0）
-      const bridgeX = 2.5, bridgeW = 4.6, bridgeD = plazaZ1 - plazaZ0 + 0.4;
-      addBox(bridgeW, 0.22, bridgeD, bridgeX, 0.16, plazaCenterZ, matFloorTile, false);
-      addFloorZone(bridgeX, plazaCenterZ, bridgeW + 0.4, bridgeD + 0.4, 0.2, '本館・南舎 渡り廊下', 1);
-      addBox(0.18, 2.75, bridgeD, bridgeX - bridgeW / 2, 0.2 + 1.375, plazaCenterZ, matWallExt, true);
-      addBox(0.18, 2.75, bridgeD, bridgeX + bridgeW / 2, 0.2 + 1.375, plazaCenterZ, matWallExt, true);
-      addBox(bridgeW + 0.5, 0.28, bridgeD + 0.4, bridgeX, 0.2 + 2.85, plazaCenterZ, matRoof, false);
+      // 本館2F〜南舎2F 空中渡り廊下（X = 2.5、Z = -17.8 〜 -13.0、高さ = floorH + 0.2 = 3.8）
+      const skyBridgeY = floorH + 0.2;
+      const skyBridgeX = 2.5, skyBridgeW = 4.6, skyBridgeD = plazaZ1 - plazaZ0 + 0.4;
+      addBox(skyBridgeW + 0.3, 0.30, skyBridgeD + 0.3, skyBridgeX, skyBridgeY - 0.14, plazaCenterZ, matConcrete, false);
+      addBox(skyBridgeW, 0.20, skyBridgeD, skyBridgeX, skyBridgeY - 0.04, plazaCenterZ, matFloorTile, false);
+      addFloorZone(skyBridgeX, plazaCenterZ, skyBridgeW + 0.3, skyBridgeD + 0.3, skyBridgeY, '本館・南舎 2F空中渡り廊下', 2);
+      addWindowedWallX(skyBridgeX - skyBridgeW / 2, skyBridgeY, 2.8, plazaZ0 - 0.2, plazaZ1 + 0.2, 2, true);
+      addWindowedWallX(skyBridgeX + skyBridgeW / 2, skyBridgeY, 2.8, plazaZ0 - 0.2, plazaZ1 + 0.2, 2, true);
+      addBox(skyBridgeW + 0.5, 0.28, skyBridgeD + 0.5, skyBridgeX, skyBridgeY + 2.92, plazaCenterZ, matRoof, false);
 
       // =========================================================
       // 2. 南舎（1F〜3F・配置図IMG_2044準拠）
@@ -1564,7 +1670,6 @@
       trackOuter.position.set(fieldX, 0.06, fieldZ);
       scene.add(trackOuter);
 
-      // 配置図の桜の木・常緑樹・花壇
       addTree(-52, 22, 1.25, true);
       addTree(-44, 24, 1.15, true);
       addTree(-48, 15, 1.0, false);
@@ -1592,7 +1697,7 @@
       addSign('25mプール', poolAreaX - poolAreaW / 2 - 0.5, 2.2, poolAreaZ, -Math.PI / 2, '#1e3a8a');
 
       // =========================================================
-      // 5. 操作・着席・引き出し・便器・ピアノ・監視カメラ/PC処理
+      // 5. 操作・着席・引き出し・便器・ピアノ・回転釜・監視カメラ/PC処理
       // =========================================================
       let isPlaying = false;
       let yaw = 0;
@@ -1662,7 +1767,6 @@
       }, { passive: true });
       renderer.domElement.addEventListener('touchend', () => { isDragging = false; });
 
-      // 初期位置：本館正面玄関（児童昇降口）前
       const playerPos = new THREE.Vector3(-3.0, 0.20, -15.5);
       const playerVel = new THREE.Vector3();
       const eyeHeight = 1.65;
@@ -1769,7 +1873,6 @@
           overlay.style.display = 'flex';
           if (document.pointerLockElement) document.exitPointerLock();
         }
-        // テレポートショートカット（本館1F/2F/3F・南舎・警備室・体育館）
         if (e.code === 'Digit1') { seatedChair = null; playerPos.set(-3.0, 0.25, -24.8); playerVel.y = 0; }
         if (e.code === 'Digit2') { seatedChair = null; playerPos.set(-3.0, floorH + 0.25, -24.8); playerVel.y = 0; }
         if (e.code === 'Digit3') { seatedChair = null; playerPos.set(-3.0, floorH * 2 + 0.25, -24.8); playerVel.y = 0; }
@@ -1851,6 +1954,9 @@
             } else if (near.kind === 'piano') {
               const note = playPianoNote();
               flavorEl.textContent = `【ピアノ演奏】音楽室のピアノで「${note}」を弾きました。`;
+            } else if (near.kind === 'kettle_lid') {
+              near.lidOpen = !near.lidOpen;
+              flavorEl.textContent = `【回転釜】${near.label}の蓋を${near.lidOpen ? '開けました' : '閉めました'}。`;
             }
           }
         }
@@ -1909,7 +2015,6 @@
         return null;
       }
 
-      // 階段（Z方向折り返し＋踊り場）と各フロア床の高さ判定
       function getGroundHeight(x, y, z) {
         for (const r of stairRamps) {
           if (r.axis === 'flat') {
@@ -2023,6 +2128,9 @@
             const target = item.isOpen ? 0.15 : 1.0;
             item.openAmount += (target - item.openAmount) * Math.min(1, dt * 6);
             item.curtainMesh.scale.x = Math.max(0.15, item.openAmount);
+          } else if (item.kind === 'kettle_lid') {
+            const targetRot = item.lidOpen ? -1.15 : 0;
+            item.lidPivot.rotation.x += (targetRot - item.lidPivot.rotation.x) * Math.min(1, dt * 8);
           }
         });
 
@@ -2040,6 +2148,8 @@
                 promptEl.textContent = `[E] ${near.label} を${near.toggledOpen ? '閉める' : '開ける'} ／ [L] ${near.locked ? '解錠' : '施錠'}`;
               } else if (near.kind === 'drawer' || near.kind === 'curtain') {
                 promptEl.textContent = `[E] ${near.label} を${near.isOpen ? '閉める/しまう' : '開ける/引き出す'}`;
+              } else if (near.kind === 'kettle_lid') {
+                promptEl.textContent = `[E] ${near.label} を${near.lidOpen ? '閉める' : '開ける'}`;
               } else if (near.kind === 'toilet' || near.kind === 'urinal') {
                 promptEl.textContent = `[E] ${near.label} を操作（フタ開閉・洗浄）`;
               } else if (near.kind === 'piano') {
