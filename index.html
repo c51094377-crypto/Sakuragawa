@@ -204,13 +204,13 @@
       dirLight.shadow.camera.bottom = -d;
       scene.add(dirLight);
 
-      // Web Audio ピアノ音源
+      // Web Audio ピアノ音源＆警報音
       let audioCtx = null;
       const pianoFreqs = [261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88, 523.25];
       const pianoNoteNames = ['ド(C4)', 'レ(D4)', 'ミ(E4)', 'ファ(F4)', 'ソ(G4)', 'ラ(A4)', 'シ(B4)', '高いド(C5)'];
       let pianoNoteIdx = 0;
 
-      function playPianoNote() {
+      function ensureAudioCtx() {
         try {
           if (!audioCtx) {
             const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -219,21 +219,30 @@
           if (audioCtx && audioCtx.state === 'suspended') {
             audioCtx.resume();
           }
+          return audioCtx;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function playPianoNote() {
+        try {
+          const ctx = ensureAudioCtx();
           const freq = pianoFreqs[pianoNoteIdx % pianoFreqs.length];
           const noteName = pianoNoteNames[pianoNoteIdx % pianoNoteNames.length];
           pianoNoteIdx++;
 
-          if (audioCtx) {
-            const nowAudio = audioCtx.currentTime;
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
+          if (ctx) {
+            const nowAudio = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
             osc.type = 'triangle';
             osc.frequency.setValueAtTime(freq, nowAudio);
             gain.gain.setValueAtTime(0.001, nowAudio);
             gain.gain.exponentialRampToValueAtTime(0.28, nowAudio + 0.02);
             gain.gain.exponentialRampToValueAtTime(0.0008, nowAudio + 1.1);
             osc.connect(gain);
-            gain.connect(audioCtx.destination);
+            gain.connect(ctx.destination);
             osc.start(nowAudio);
             osc.stop(nowAudio + 1.15);
           }
@@ -241,6 +250,27 @@
         } catch (_) {
           return 'ド(C4)';
         }
+      }
+
+      let alarmSoundTimer = 0;
+      function playBridgeAlarmBeep() {
+        try {
+          const ctx = ensureAudioCtx();
+          if (!ctx) return;
+          const nowAudio = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(880, nowAudio);
+          osc.frequency.setValueAtTime(660, nowAudio + 0.11);
+          gain.gain.setValueAtTime(0.001, nowAudio);
+          gain.gain.exponentialRampToValueAtTime(0.07, nowAudio + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0005, nowAudio + 0.22);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(nowAudio);
+          osc.stop(nowAudio + 0.23);
+        } catch (_) {}
       }
 
       // --- テクスチャ ---
@@ -383,6 +413,8 @@
       const matPillow = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
       const matPianoBlack = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.18, metalness: 0.45 });
       const matPianoIvory = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25 });
+      const matHazardYellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 });
+      const matHazardBlack = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
       const matGlass = new THREE.MeshPhysicalMaterial({
         color: 0xb8e2f8, transparent: true, opacity: 0.32, roughness: 0.08, metalness: 0.05, depthWrite: false
       });
@@ -426,7 +458,7 @@
         return mesh;
       }
 
-      function addRealWindow(x, y, z, width, height, rotY = 0, panes = 3) {
+      function addRealWindow(x, y, z, width, height, rotY = 0, panes = 3, collide = true) {
         const winGroup = new THREE.Group();
         winGroup.position.set(x, y, z);
         winGroup.rotation.y = rotY;
@@ -462,19 +494,21 @@
 
         scene.add(winGroup);
 
-        const worldGlassBox = new THREE.Box3();
-        if (Math.abs(Math.sin(rotY)) > 0.7) {
-          worldGlassBox.set(
-            new THREE.Vector3(x - 0.14, y - height / 2, z - width / 2),
-            new THREE.Vector3(x + 0.14, y + height / 2, z + width / 2)
-          );
-        } else {
-          worldGlassBox.set(
-            new THREE.Vector3(x - width / 2, y - height / 2, z - 0.14),
-            new THREE.Vector3(x + width / 2, y + height / 2, z + 0.14)
-          );
+        if (collide) {
+          const worldGlassBox = new THREE.Box3();
+          if (Math.abs(Math.sin(rotY)) > 0.7) {
+            worldGlassBox.set(
+              new THREE.Vector3(x - 0.14, y - height / 2, z - width / 2),
+              new THREE.Vector3(x + 0.14, y + height / 2, z + width / 2)
+            );
+          } else {
+            worldGlassBox.set(
+              new THREE.Vector3(x - width / 2, y - height / 2, z - 0.14),
+              new THREE.Vector3(x + width / 2, y + height / 2, z + 0.14)
+            );
+          }
+          wallColliders.push(worldGlassBox);
         }
-        wallColliders.push(worldGlassBox);
       }
 
       function addDoorUnit(x, baseY, z, width = 1.2, height = 2.15, rotY = 0, hasGlass = false, hingeSide = -1, isSliding = true, locked = false, doorName = 'ドア') {
@@ -578,7 +612,7 @@
         const pillarW = seg - winW;
         for (let i = 0; i < winCount; i++) {
           const wz = zStart + seg * (i + 0.5);
-          addRealWindow(x, baseY + sillH + winH / 2, wz, winW, winH, Math.PI / 2, 3);
+          addRealWindow(x, baseY + sillH + winH / 2, wz, winW, winH, Math.PI / 2, 3, collide);
           if (pillarW > 0.05) {
             addBox(0.28, winH, pillarW, x, baseY + sillH + winH / 2, wz - seg / 2 + pillarW / 2, matWallExt, collide);
           }
@@ -618,7 +652,7 @@
           const pillarW = seg - winW;
           for (let i = 0; i < count; i++) {
             const wx = rStart + seg * (i + 0.5);
-            addRealWindow(wx, baseY + sillH + winH / 2, z, winW, winH, 0, 3);
+            addRealWindow(wx, baseY + sillH + winH / 2, z, winW, winH, 0, 3, collide);
             if (pillarW > 0.05) {
               addBox(pillarW, winH, 0.26, wx - seg / 2 + pillarW / 2, baseY + sillH + winH / 2, z, wallMat, collide);
             }
@@ -640,7 +674,52 @@
         scene.add(mesh);
       }
 
-      // 2F 跳ね上げ式可動橋（本館2F廊下南端 zNorth から南舎2F廊下北端 zSouth まで架橋／Eキーで跳ね上げ・降下）
+      // 両端出入り口の警報器・遮断機ユニット生成
+      function createSafetyGateUnit(x, baseY, z, width, rotY = 0, sideLabel = '') {
+        const gateGroup = new THREE.Group();
+        gateGroup.position.set(x, baseY, z);
+        gateGroup.rotation.y = rotY;
+
+        const postX = -width / 2 - 0.18;
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.35, 0.16), matHazardYellow);
+        post.position.set(postX, 0.675, 0);
+        post.castShadow = true;
+
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.22, 0.17), matHazardBlack);
+        stripe.position.set(postX, 0.45, 0);
+
+        const lampMat = new THREE.MeshBasicMaterial({ color: 0x3f1d1d });
+        const lampMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.14, 16), lampMat);
+        lampMesh.position.set(postX, 1.42, 0);
+
+        const barPivot = new THREE.Group();
+        barPivot.position.set(postX, 0.95, 0);
+
+        const barLen = width + 0.32;
+        const barMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(barLen, 0.07, 0.07),
+          new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 })
+        );
+        barMesh.position.set(barLen / 2, 0, 0);
+        barMesh.castShadow = true;
+
+        const stripe1 = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.075, 0.075), matHazardBlack);
+        stripe1.position.set(barLen * 0.28, 0, 0);
+        const stripe2 = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.075, 0.075), matHazardBlack);
+        stripe2.position.set(barLen * 0.72, 0, 0);
+
+        barPivot.add(barMesh, stripe1, stripe2);
+        gateGroup.add(post, stripe, lampMesh, barPivot);
+        scene.add(gateGroup);
+
+        return {
+          barPivot,
+          lampMat,
+          sideLabel
+        };
+      }
+
+      // 2F 跳ね上げ式可動橋（昇降約60秒・両端警報器＆遮断機付き）
       function addDrawbridge2F(x, baseY, zNorth, zSouth, width = 4.6) {
         const spanLen = zSouth - zNorth;
         const hingeGroup = new THREE.Group();
@@ -678,6 +757,9 @@
           hingeGroup.add(postL, postR);
         }
 
+        const gateNorth = createSafetyGateUnit(x, baseY, zNorth + 0.35, width, 0, '本館2F側');
+        const gateSouth = createSafetyGateUnit(x, baseY, zSouth - 0.35, width, Math.PI, '南舎2F側');
+
         const bridgeFloorZone = {
           minX: x - width / 2, maxX: x + width / 2,
           minZ: zNorth, maxZ: zSouth,
@@ -695,11 +777,14 @@
           kind: 'drawbridge',
           pos: new THREE.Vector3(x, baseY + 1.0, zNorth + 1.2),
           hingeGroup,
+          gateNorth,
+          gateSouth,
           bridgeFloorZone,
           bridgeCollider,
           raisedAmount: 0,
+          gateAmount: 0,
           isRaised: false,
-          label: '2F 跳ね上げ橋（可動橋）'
+          label: '2F 跳ね上げ橋（可動橋・昇降約60秒）'
         });
       }
 
@@ -1060,7 +1145,6 @@
         wallColliders.push(new THREE.Box3().setFromObject(rackGroup));
       }
 
-      // 立体的な樹木・桜並木・花壇（幹・枝・複数葉房・花壇枠）
       function addTree(x, z, scale = 1, isSakura = false) {
         const treeGroup = new THREE.Group();
         treeGroup.position.set(x, 0, z);
@@ -1271,6 +1355,7 @@
         }
       }
 
+      // 階段スロープを当たり判定込みで構築し、2F・3Fへ確実に登り降りできるように修正
       function buildStairwellTower(stairX, baseY, floorH, zNorth, zSouth, floorNum, labelPrefix) {
         const stairW = 4.6;
         const x0 = stairX - stairW / 2;
@@ -1302,6 +1387,7 @@
           ramp1.castShadow = true;
           ramp1.receiveShadow = true;
           scene.add(ramp1);
+          wallColliders.push(new THREE.Box3().setFromObject(ramp1));
 
           for (let s = 0; s < 8; s++) {
             const t = (s + 0.5) / 8;
@@ -1310,22 +1396,23 @@
 
           stairRamps.push({
             axis: 'z',
-            minX: lane1X - runW / 2 - 0.15,
-            maxX: lane1X + runW / 2 + 0.15,
-            startCoord: startZ + 0.25,
+            minX: lane1X - runW / 2 - 0.18,
+            maxX: lane1X + runW / 2 + 0.18,
+            startCoord: startZ + 0.35,
             endCoord: landZ + 0.65,
             startY: baseY,
             endY: baseY + halfH,
             label: `${labelPrefix}階段 (${floorNum}F→${floorNum + 1}F)`
           });
 
-          addBox(stairW - 0.2, 0.28, 1.45, stairX, baseY + halfH - 0.12, landZ, matFloorTile, false);
+          const midLanding = addBox(stairW - 0.2, 0.28, 1.45, stairX, baseY + halfH - 0.12, landZ, matFloorTile, false);
+          wallColliders.push(new THREE.Box3().setFromObject(midLanding));
           stairRamps.push({
             axis: 'flat',
             minX: x0 + 0.15,
             maxX: x1 - 0.15,
             minZ: zNorth + 0.1,
-            maxZ: landZ + 0.70,
+            maxZ: landZ + 0.75,
             startY: baseY + halfH,
             endY: baseY + halfH,
             label: `${labelPrefix}階段踊り場 (${floorNum}F中)`
@@ -1338,6 +1425,7 @@
           ramp2.castShadow = true;
           ramp2.receiveShadow = true;
           scene.add(ramp2);
+          wallColliders.push(new THREE.Box3().setFromObject(ramp2));
 
           for (let s = 0; s < 8; s++) {
             const t = (s + 0.5) / 8;
@@ -1346,10 +1434,10 @@
 
           stairRamps.push({
             axis: 'z',
-            minX: lane2X - runW / 2 - 0.15,
-            maxX: lane2X + runW / 2 + 0.15,
+            minX: lane2X - runW / 2 - 0.18,
+            maxX: lane2X + runW / 2 + 0.18,
             startCoord: landZ + 0.65,
-            endCoord: startZ + 0.25,
+            endCoord: startZ + 0.35,
             startY: baseY + halfH,
             endY: baseY + floorH,
             label: `${labelPrefix}階段 (${floorNum}F→${floorNum + 1}F)`
@@ -1388,7 +1476,7 @@
 
           addBox(stairW + 0.2, 0.32, hallD + 0.4, stairX, baseY - 0.14, hallCenterZ, matConcrete, false);
           addBox(stairW, 0.2, hallD, stairX, baseY - 0.04, hallCenterZ, matFloorWood, false);
-          addFloorZone(stairX, hallCenterZ, stairW + 0.3, hallD + 0.3, baseY, `${bldgName}${floorNum}F 階段前廊下`, floorNum);
+          addFloorZone(stairX, hallCenterZ, stairW + 0.4, hallD + 0.5, baseY, `${bldgName}${floorNum}F 階段前廊下`, floorNum);
         }
 
         addWindowedWallX(x0, baseY, floorH, zNorth, zSouth, 2, true);
@@ -1576,7 +1664,7 @@
       addBox(lunchW + 0.5, 0.35, annexD + 0.5, lunchX, 0.2 + floorH + 0.17, (annexZ0 + annexZ1) / 2, matRoof, false);
       populateRoomFurniture({ name: '給食室', type: 'kitchen' }, lunchX - lunchW / 2, lunchX + lunchW / 2, 0.2, (annexZ0 + annexZ1) / 2, annexZ0, annexZ1, lunchX - 2.5, 1);
 
-      // 本館と南舎の間の連絡通路＆2F跳ね上げ式可動橋
+      // 本館と南舎の間の連絡通路＆2F跳ね上げ式可動橋（昇降約60秒・両端警報器＆遮断機）
       const plazaZ0 = annexZ1; // -17.8
       const plazaZ1 = -13.0;
       const plazaCenterZ = (plazaZ0 + plazaZ1) / 2;
@@ -1587,7 +1675,7 @@
       addDrawbridge2F(2.5, skyBridgeY, annexZ0, -13.0, 4.6);
 
       // =========================================================
-      // 2. 南舎（1F〜3F・配置図IMG_2044準拠）
+      // 2. 南舎（1F〜3F・配置図IMG_2044準拠・2F北側橋出入口開口付き）
       // =========================================================
       const southCenterX = -2.0;
       const southW = 52;
@@ -1759,6 +1847,7 @@
       const overlay = document.getElementById('overlay');
 
       function startGame() {
+        ensureAudioCtx();
         isPlaying = true;
         overlay.style.display = 'none';
         try {
@@ -1979,11 +2068,12 @@
           const near = findNearestInteractable();
           if (near) {
             if (near.kind === 'drawbridge') {
+              ensureAudioCtx();
               near.isRaised = !near.isRaised;
               near.bridgeFloorZone.active = !near.isRaised;
               flavorEl.textContent = near.isRaised
-                ? '【可動橋】2F跳ね上げ橋を跳ね上げました。'
-                : '【可動橋】2F跳ね上げ橋を降ろして架橋しました。';
+                ? '【安全作動・可動橋】両端の遮断機と警報器を作動させ、約60秒かけて跳ね上げを開始しました。'
+                : '【安全作動・可動橋】警報・遮断機作動中。約60秒かけて橋を降ろし架橋します。';
             } else if (near.kind === 'toilet_door') {
               if (near.locked) {
                 flavorEl.textContent = `【鍵付き】「${near.label}」は施錠されています。Lキーで解錠してください。`;
@@ -2074,7 +2164,7 @@
         for (const r of stairRamps) {
           if (r.axis === 'flat') {
             if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) {
-              if (Math.abs(y - r.startY) <= 1.25) {
+              if (Math.abs(y - r.startY) <= 1.55) {
                 return { y: r.startY, name: r.label, isStair: true };
               }
             }
@@ -2082,7 +2172,7 @@
             const zMin = Math.min(r.startCoord, r.endCoord);
             const zMax = Math.max(r.startCoord, r.endCoord);
             if (x >= r.minX && x <= r.maxX && z >= zMin && z <= zMax) {
-              if (y >= Math.min(r.startY, r.endY) - 0.8 && y <= Math.max(r.startY, r.endY) + 0.8) {
+              if (y >= Math.min(r.startY, r.endY) - 1.1 && y <= Math.max(r.startY, r.endY) + 1.1) {
                 const denom = r.endCoord - r.startCoord;
                 const t = Math.max(0, Math.min(1, (z - r.startCoord) / denom));
                 const rampY = r.startY + (r.endY - r.startY) * t;
@@ -2100,7 +2190,7 @@
           if (f.active === false) continue;
           if (x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ) {
             const diff = Math.abs(y - f.y);
-            if (f.y <= y + 0.70 && diff < bestDiff) {
+            if (f.y <= y + 0.95 && diff < bestDiff) {
               bestDiff = diff;
               bestY = f.y;
               currentLoc = f.name;
@@ -2112,14 +2202,14 @@
 
       function checkWallCollision(nextPos) {
         const playerBox = new THREE.Box3(
-          new THREE.Vector3(nextPos.x - 0.28, nextPos.y + 0.25, nextPos.z - 0.28),
-          new THREE.Vector3(nextPos.x + 0.28, nextPos.y + 1.65, nextPos.z + 0.28)
+          new THREE.Vector3(nextPos.x - 0.26, nextPos.y + 0.30, nextPos.z - 0.26),
+          new THREE.Vector3(nextPos.x + 0.26, nextPos.y + 1.65, nextPos.z + 0.26)
         );
         for (const box of wallColliders) {
           if (playerBox.intersectsBox(box)) return true;
         }
         for (const item of interactables) {
-          if (item.kind === 'drawbridge' && item.isRaised) {
+          if (item.kind === 'drawbridge' && item.raisedAmount > 0.02) {
             const midZ = (item.bridgeFloorZone.minZ + item.bridgeFloorZone.maxZ) / 2;
             const raisedBox = new THREE.Box3(
               new THREE.Vector3(item.bridgeFloorZone.minX, item.bridgeFloorZone.y, midZ - 0.35),
@@ -2165,11 +2255,32 @@
           }
         });
 
+        let anyBridgeMovingOrRaised = false;
         interactables.forEach(item => {
           if (item.kind === 'drawbridge') {
             const targetRaise = item.isRaised ? 1 : 0;
-            item.raisedAmount += (targetRaise - item.raisedAmount) * Math.min(1, dt * 5);
+            const raiseStep = dt / 60;
+            if (item.raisedAmount < targetRaise) {
+              item.raisedAmount = Math.min(targetRaise, item.raisedAmount + raiseStep);
+            } else if (item.raisedAmount > targetRaise) {
+              item.raisedAmount = Math.max(targetRaise, item.raisedAmount - raiseStep);
+            }
             item.hingeGroup.rotation.x = -item.raisedAmount * (Math.PI * 0.42);
+
+            const gateActive = item.isRaised || item.raisedAmount > 0.005;
+            const targetGate = gateActive ? 1 : 0;
+            item.gateAmount += (targetGate - item.gateAmount) * Math.min(1, dt * 2.5);
+
+            const lowerAngle = -Math.PI * 0.46;
+            const blinkOn = gateActive && (Math.floor(now / 260) % 2 === 0);
+            [item.gateNorth, item.gateSouth].forEach(g => {
+              g.barPivot.rotation.z = item.gateAmount * lowerAngle;
+              g.lampMat.color.setHex(blinkOn ? 0xff2222 : 0x3f1d1d);
+            });
+
+            if (gateActive) {
+              anyBridgeMovingOrRaised = true;
+            }
           } else if (item.kind === 'toilet_door') {
             const target = item.locked ? 0 : (item.toggledOpen ? 1.0 : (isRaining ? 0 : 0.35));
             item.openAmount += (target - item.openAmount) * Math.min(1, dt * 8);
@@ -2204,6 +2315,16 @@
           }
         });
 
+        if (isPlaying && anyBridgeMovingOrRaised) {
+          alarmSoundTimer -= dt;
+          if (alarmSoundTimer <= 0) {
+            playBridgeAlarmBeep();
+            alarmSoundTimer = 0.85;
+          }
+        } else {
+          alarmSoundTimer = 0;
+        }
+
         if (isPlaying) {
           if (seatedChair) {
             promptEl.style.display = 'block';
@@ -2213,7 +2334,8 @@
             if (near) {
               promptEl.style.display = 'block';
               if (near.kind === 'drawbridge') {
-                promptEl.textContent = `[E] ${near.label} を${near.isRaised ? '降ろす（架橋）' : '跳ね上げる'}`;
+                const pct = Math.round(near.raisedAmount * 100);
+                promptEl.textContent = `[E] ${near.label} を${near.isRaised ? '降ろす（架橋）' : '跳ね上げる'}（現在 ${pct}%）`;
               } else if (near.kind === 'chair') {
                 promptEl.textContent = `[F] ${near.label} に座る`;
               } else if (near.kind === 'toilet_door') {
@@ -2282,7 +2404,7 @@
 
             if (!inWater) {
               const g = getGroundHeight(playerPos.x, playerPos.y, playerPos.z);
-              if (g.isStair || (playerPos.y < g.y && g.y - playerPos.y <= 0.85)) {
+              if (g.isStair || (playerPos.y < g.y && g.y - playerPos.y <= 1.05)) {
                 playerPos.y = g.y;
                 playerVel.y = 0;
                 canJump = true;
