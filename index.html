@@ -663,6 +663,27 @@
         });
       }
 
+      function addWallWithOpeningsZ(z, baseY, floorH, xStart, xEnd, openings = [], collide = true, isInterior = false) {
+        const wallMat = isInterior ? matWallInt : matWallExt;
+        const sorted = [...openings].sort((a, b) => a[0] - b[0]);
+        let cursor = xStart;
+        sorted.forEach(([op0, op1]) => {
+          const s = Math.max(xStart, op0);
+          const e = Math.min(xEnd, op1);
+          if (s > cursor + 0.05) {
+            addBox(s - cursor, floorH, 0.26, (cursor + s) / 2, baseY + floorH / 2, z, wallMat, collide);
+          }
+          if (e > s + 0.05) {
+            const topH = Math.max(0.2, floorH - 2.35);
+            addBox(e - s, topH, 0.26, (s + e) / 2, baseY + 2.35 + topH / 2, z, wallMat, collide);
+          }
+          cursor = Math.max(cursor, e);
+        });
+        if (xEnd > cursor + 0.05) {
+          addBox(xEnd - cursor, floorH, 0.26, (cursor + xEnd) / 2, baseY + floorH / 2, z, wallMat, collide);
+        }
+      }
+
       function addSign(text, x, y, z, rotY = 0, bg = '#1e325c', sub = '') {
         const tex = createSignTexture(text, bg, '#ffffff', sub);
         const mesh = new THREE.Mesh(
@@ -674,7 +695,7 @@
         scene.add(mesh);
       }
 
-      // 両端出入り口の警報器・遮断機ユニット生成
+      // 両端出入り口の警報器・遮断機ユニット生成（ローカルZ軸基準で明確に回転）
       function createSafetyGateUnit(x, baseY, z, width, rotY = 0, sideLabel = '') {
         const gateGroup = new THREE.Group();
         gateGroup.position.set(x, baseY, z);
@@ -757,8 +778,8 @@
           hingeGroup.add(postL, postR);
         }
 
-        const gateNorth = createSafetyGateUnit(x, baseY, zNorth + 0.35, width, 0, '本館2F側');
-        const gateSouth = createSafetyGateUnit(x, baseY, zSouth - 0.35, width, Math.PI, '南舎2F側');
+        const gateNorth = createSafetyGateUnit(x, baseY, zNorth + 0.45, width, 0, '本館2F側');
+        const gateSouth = createSafetyGateUnit(x, baseY, zSouth - 0.45, width, Math.PI, '南舎2F側');
 
         const bridgeFloorZone = {
           minX: x - width / 2, maxX: x + width / 2,
@@ -1426,7 +1447,7 @@
       }
 
       function buildWingBuilding(cfg) {
-        const { floorNum, floorH, centerX, zNorth, totalW, roomD, hallD, stairX, stairW, leftRooms, rightRooms, bldgName, southOpenings = [], northOpenings = [] } = cfg;
+        const { floorNum, floorH, centerX, zNorth, totalW, roomD, hallD, stairX, stairW, leftRooms, rightRooms, bldgName, southOpenings = [], northOpenings = [], hallWallOpenings = [] } = cfg;
         const baseY = (floorNum - 1) * floorH + 0.2;
         const zHallWall = zNorth + roomD;
         const zSouth = zHallWall + hallD;
@@ -1525,8 +1546,8 @@
             const doorX = rx;
             const lw = Math.max(0.2, (doorX - doorW / 2) - rx0);
             const rwall = Math.max(0.2, rx1 - (doorX + doorW / 2));
-            addBox(lw, floorH, 0.22, rx0 + lw / 2, baseY + floorH / 2, zHallWall, matWallInt, true);
-            addBox(rwall, floorH, 0.22, rx1 - rwall / 2, baseY + floorH / 2, zHallWall, matWallInt, true);
+            addWallWithOpeningsZ(zHallWall, baseY, floorH, rx0, doorX - doorW / 2, hallWallOpenings, true, true);
+            addWallWithOpeningsZ(zHallWall, baseY, floorH, doorX + doorW / 2, rx1, hallWallOpenings, true, true);
             addBox(doorW, floorH - 2.25, 0.22, doorX, baseY + 2.25 + (floorH - 2.25) / 2, zHallWall, matWallInt, true);
 
             const signBg = room.isSecurity ? '#4a1515' : (room.type === 'toilet_m' ? '#1e3a8a' : (room.type === 'toilet_f' ? '#831843' : '#1e325c'));
@@ -1576,6 +1597,7 @@
         roomD: mainRoomD, hallD: mainHallD, stairX: mainStairX, stairW: mainStairW,
         bldgName: '本館 ',
         southOpenings: [[0.2, 4.8]],
+        hallWallOpenings: [[0.2, 4.8]],
         leftRooms: [
           { name: '2年1組', type: 'classroom', weight: 1.8 },
           { name: '1年1組', type: 'classroom', weight: 1.8 },
@@ -2250,7 +2272,11 @@
             const isMoving = Math.abs(targetRaise - item.raisedAmount) > 0.0005;
             const gateActive = isMoving || (item.isRaised && item.raisedAmount > 0.01);
             const targetGate = gateActive ? 1 : 0;
-            item.gateAmount += (targetGate - item.gateAmount) * Math.min(1, dt * 4.0);
+            if (gateActive) {
+              item.gateAmount = Math.min(1, item.gateAmount + dt * 5.0);
+            } else {
+              item.gateAmount = Math.max(0, item.gateAmount - dt * 5.0);
+            }
 
             const lowerAngle = -Math.PI * 0.46;
             const blinkOn = gateActive && (Math.floor(now / 260) % 2 === 0);
