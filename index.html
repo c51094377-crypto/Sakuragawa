@@ -640,7 +640,7 @@
         scene.add(mesh);
       }
 
-      // 2F 跳ね上げ式可動橋（本館2F北端ヒンジ → 南舎2F方向へ架橋／Eキーで跳ね上げ・降下）
+      // 2F 跳ね上げ式可動橋（本館2F廊下南端 zNorth から南舎2F廊下北端 zSouth まで架橋／Eキーで跳ね上げ・降下）
       function addDrawbridge2F(x, baseY, zNorth, zSouth, width = 4.6) {
         const spanLen = zSouth - zNorth;
         const hingeGroup = new THREE.Group();
@@ -669,8 +669,8 @@
 
         hingeGroup.add(deck, girderL, girderR, railTopL, railTopR, midBarL, midBarR);
 
-        for (let p = 0; p <= 4; p++) {
-          const pz = (spanLen / 4) * p;
+        for (let p = 0; p <= 6; p++) {
+          const pz = (spanLen / 6) * p;
           const postL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.05, 0.07), matSash);
           postL.position.set(-width / 2 + 0.08, 0.525, pz);
           const postR = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.05, 0.07), matSash);
@@ -693,7 +693,7 @@
 
         interactables.push({
           kind: 'drawbridge',
-          pos: new THREE.Vector3(x, baseY + 1.0, zNorth + 1.0),
+          pos: new THREE.Vector3(x, baseY + 1.0, zNorth + 1.2),
           hingeGroup,
           bridgeFloorZone,
           bridgeCollider,
@@ -1358,7 +1358,7 @@
       }
 
       function buildWingBuilding(cfg) {
-        const { floorNum, floorH, centerX, zNorth, totalW, roomD, hallD, stairX, stairW, leftRooms, rightRooms, bldgName, southOpenings = [] } = cfg;
+        const { floorNum, floorH, centerX, zNorth, totalW, roomD, hallD, stairX, stairW, leftRooms, rightRooms, bldgName, southOpenings = [], northOpenings = [] } = cfg;
         const baseY = (floorNum - 1) * floorH + 0.2;
         const zHallWall = zNorth + roomD;
         const zSouth = zHallWall + hallD;
@@ -1434,7 +1434,24 @@
               addBox(0.2, floorH, roomD, rx0, baseY + floorH / 2, roomCenterZ, matWallInt, true);
             }
 
-            addWindowedWallZ(zNorth, baseY, floorH, rx0, rx1, Math.max(1, Math.round(rw / 2.2)), true, false);
+            const roomNorthOpenings = northOpenings.filter(([n0, n1]) => n1 > rx0 + 0.05 && n0 < rx1 - 0.05);
+            if (roomNorthOpenings.length === 0) {
+              addWindowedWallZ(zNorth, baseY, floorH, rx0, rx1, Math.max(1, Math.round(rw / 2.2)), true, false);
+            } else {
+              let nCursor = rx0;
+              roomNorthOpenings.sort((a, b) => a[0] - b[0]).forEach(([n0, n1]) => {
+                const segStart = Math.max(rx0, n0);
+                const segEnd = Math.min(rx1, n1);
+                if (segStart > nCursor + 0.05) {
+                  addWindowedWallZ(zNorth, baseY, floorH, nCursor, segStart, Math.max(1, Math.round((segStart - nCursor) / 2.2)), true, false);
+                }
+                addBox(segEnd - segStart, floorH - 2.35, 0.26, (segStart + segEnd) / 2, baseY + 2.35 + (floorH - 2.35) / 2, zNorth, matWallExt, true);
+                nCursor = segEnd;
+              });
+              if (rx1 > nCursor + 0.05) {
+                addWindowedWallZ(zNorth, baseY, floorH, nCursor, rx1, Math.max(1, Math.round((rx1 - nCursor) / 2.2)), true, false);
+              }
+            }
 
             const doorW = 1.2;
             const doorX = rx;
@@ -1567,7 +1584,7 @@
       addFloorZone(0, plazaCenterZ, 56, plazaZ1 - plazaZ0 + 0.5, 0.2, '正面玄関前・連絡通路', 1);
 
       const skyBridgeY = floorH + 0.2;
-      addDrawbridge2F(2.5, skyBridgeY, plazaZ0, plazaZ1, 4.6);
+      addDrawbridge2F(2.5, skyBridgeY, annexZ0, -13.0, 4.6);
 
       // =========================================================
       // 2. 南舎（1F〜3F・配置図IMG_2044準拠）
@@ -1601,6 +1618,7 @@
         floorNum: 2, floorH, centerX: southCenterX, zNorth: southZNorth, totalW: southW,
         roomD: southRoomD, hallD: southHallD, stairX: southStairX, stairW: southStairW,
         bldgName: '南舎 ',
+        northOpenings: [[0.2, 4.8]],
         leftRooms: [
           { name: '女子トイレ', type: 'toilet_f', weight: 1.0 },
           { name: '5年2組', type: 'classroom', weight: 1.9 },
