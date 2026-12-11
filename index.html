@@ -204,6 +204,45 @@
       dirLight.shadow.camera.bottom = -d;
       scene.add(dirLight);
 
+      // Web Audio ピアノ音源
+      let audioCtx = null;
+      const pianoFreqs = [261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88, 523.25];
+      const pianoNoteNames = ['ド(C4)', 'レ(D4)', 'ミ(E4)', 'ファ(F4)', 'ソ(G4)', 'ラ(A4)', 'シ(B4)', '高いド(C5)'];
+      let pianoNoteIdx = 0;
+
+      function playPianoNote() {
+        try {
+          if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioContextClass) audioCtx = new AudioContextClass();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+          const freq = pianoFreqs[pianoNoteIdx % pianoFreqs.length];
+          const noteName = pianoNoteNames[pianoNoteIdx % pianoNoteNames.length];
+          pianoNoteIdx++;
+
+          if (audioCtx) {
+            const nowAudio = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, nowAudio);
+            gain.gain.setValueAtTime(0.001, nowAudio);
+            gain.gain.exponentialRampToValueAtTime(0.28, nowAudio + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0008, nowAudio + 1.1);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(nowAudio);
+            osc.stop(nowAudio + 1.15);
+          }
+          return noteName;
+        } catch (_) {
+          return 'ド(C4)';
+        }
+      }
+
       // --- テクスチャ ---
       function createWoodFloorTexture(baseHex = '#b68757', lineHex = '#8c6239', plankCount = 14) {
         const c = document.createElement('canvas');
@@ -342,6 +381,8 @@
       const matCurtain = new THREE.MeshStandardMaterial({ color: 0x60a5fa, roughness: 0.85, side: THREE.DoubleSide });
       const matBlanket = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.8 });
       const matPillow = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+      const matPianoBlack = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.18, metalness: 0.45 });
+      const matPianoIvory = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25 });
       const matGlass = new THREE.MeshPhysicalMaterial({
         color: 0xb8e2f8, transparent: true, opacity: 0.32, roughness: 0.08, metalness: 0.05, depthWrite: false
       });
@@ -351,7 +392,11 @@
       const matPoolBottom = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.38 });
       const matTrunk = new THREE.MeshStandardMaterial({ color: 0x5c4028, roughness: 0.9 });
       const matLeaves = new THREE.MeshStandardMaterial({ color: 0x3f6e38, roughness: 0.85 });
+      const matLeavesLight = new THREE.MeshStandardMaterial({ color: 0x568a44, roughness: 0.85 });
       const matSakura = new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.85 });
+      const matSakuraDeep = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.85 });
+      const matFlowerRed = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.7 });
+      const matFlowerYellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.7 });
 
       const floorBoxes = [];
       const stairRamps = [];
@@ -792,12 +837,133 @@
         });
       }
 
+      function addMusicPiano(x, baseY, z, rotY = 0) {
+        const pianoGroup = new THREE.Group();
+        pianoGroup.position.set(x, baseY, z);
+        pianoGroup.rotation.y = rotY;
+
+        // 本体キャビネット・側面・鍵盤蓋・譜面台・鍵盤・ペダル・ベンチ
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.52, 1.16, 0.62), matPianoBlack);
+        body.position.set(0, 0.58, 0);
+        body.castShadow = true;
+        const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.24, 0.66), matPianoBlack);
+        sideL.position.set(-0.74, 0.62, 0);
+        const sideR = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.24, 0.66), matPianoBlack);
+        sideR.position.set(0.74, 0.62, 0);
+        const keybed = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.06, 0.24), matPianoBlack);
+        keybed.position.set(0, 0.74, 0.34);
+        const whiteKeys = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.025, 0.16), matPianoIvory);
+        whiteKeys.position.set(0, 0.77, 0.36);
+
+        for (let k = -6; k <= 6; k++) {
+          if (Math.abs(k) === 3) continue;
+          const blackKey = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.028, 0.09), matPianoBlack);
+          blackKey.position.set(k * 0.095, 0.79, 0.32);
+          pianoGroup.add(blackKey);
+        }
+
+        const musicStand = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.24, 0.03), matPianoBlack);
+        musicStand.position.set(0, 1.02, 0.22);
+        musicStand.rotation.x = -0.22;
+
+        const sheetMusic = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.17, 0.015), matPianoIvory);
+        sheetMusic.position.set(0, 1.02, 0.235);
+        sheetMusic.rotation.x = -0.22;
+
+        const benchTop = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.06, 0.34), matPianoBlack);
+        benchTop.position.set(0, 0.48, 0.78);
+        const bLeg1 = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.46, 0.04), matPianoBlack);
+        bLeg1.position.set(-0.36, 0.23, 0.65);
+        const bLeg2 = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.46, 0.04), matPianoBlack);
+        bLeg2.position.set(0.36, 0.23, 0.65);
+        const bLeg3 = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.46, 0.04), matPianoBlack);
+        bLeg3.position.set(-0.36, 0.23, 0.91);
+        const bLeg4 = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.46, 0.04), matPianoBlack);
+        bLeg4.position.set(0.36, 0.23, 0.91);
+
+        pianoGroup.add(body, sideL, sideR, keybed, whiteKeys, musicStand, sheetMusic, benchTop, bLeg1, bLeg2, bLeg3, bLeg4);
+        scene.add(pianoGroup);
+        wallColliders.push(new THREE.Box3().setFromObject(pianoGroup));
+
+        const worldFront = new THREE.Vector3(0, 0.9, 0.55).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY).add(new THREE.Vector3(x, baseY, z));
+        interactables.push({
+          kind: 'piano',
+          pos: worldFront,
+          label: '音楽室のピアノ（Eキーで演奏）'
+        });
+      }
+
+      // 立体的な樹木・桜並木・花壇（幹・枝・複数葉房・花壇枠）
       function addTree(x, z, scale = 1, isSakura = false) {
-        addBox(0.45 * scale, 2.4 * scale, 0.45 * scale, x, 1.2 * scale, z, matTrunk, true);
-        const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.2 * scale, 1), isSakura ? matSakura : matLeaves);
-        crown.position.set(x, 3.4 * scale, z);
-        crown.castShadow = true;
-        scene.add(crown);
+        const treeGroup = new THREE.Group();
+        treeGroup.position.set(x, 0, z);
+
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * scale, 0.32 * scale, 2.5 * scale, 8), matTrunk);
+        trunk.position.set(0, 1.25 * scale, 0);
+        trunk.castShadow = true;
+        treeGroup.add(trunk);
+
+        const branch1 = new THREE.Mesh(new THREE.CylinderGeometry(0.09 * scale, 0.14 * scale, 1.3 * scale, 6), matTrunk);
+        branch1.position.set(-0.35 * scale, 2.25 * scale, 0.1 * scale);
+        branch1.rotation.z = 0.45;
+        const branch2 = new THREE.Mesh(new THREE.CylinderGeometry(0.09 * scale, 0.14 * scale, 1.3 * scale, 6), matTrunk);
+        branch2.position.set(0.35 * scale, 2.30 * scale, -0.1 * scale);
+        branch2.rotation.z = -0.45;
+        treeGroup.add(branch1, branch2);
+
+        const cMat1 = isSakura ? matSakura : matLeaves;
+        const cMat2 = isSakura ? matSakuraDeep : matLeavesLight;
+
+        const puffs = [
+          { px: 0, py: 3.4 * scale, pz: 0, r: 1.55 * scale, mat: cMat1 },
+          { px: -0.95 * scale, py: 2.9 * scale, pz: 0.25 * scale, r: 1.15 * scale, mat: cMat2 },
+          { px: 0.95 * scale, py: 2.95 * scale, pz: -0.2 * scale, r: 1.18 * scale, mat: cMat1 },
+          { px: 0.15 * scale, py: 3.1 * scale, pz: 0.85 * scale, r: 1.05 * scale, mat: cMat2 },
+          { px: -0.2 * scale, py: 4.15 * scale, pz: -0.15 * scale, r: 1.12 * scale, mat: cMat2 }
+        ];
+        puffs.forEach(p => {
+          const m = new THREE.Mesh(new THREE.DodecahedronGeometry(p.r, 1), p.mat);
+          m.position.set(p.px, p.py, p.pz);
+          m.castShadow = true;
+          m.receiveShadow = true;
+          treeGroup.add(m);
+        });
+
+        scene.add(treeGroup);
+        wallColliders.push(new THREE.Box3(
+          new THREE.Vector3(x - 0.35 * scale, 0, z - 0.35 * scale),
+          new THREE.Vector3(x + 0.35 * scale, 2.5 * scale, z + 0.35 * scale)
+        ));
+      }
+
+      function addFlowerBed(x, z, w, d) {
+        // 縁石枠
+        addBox(w, 0.28, 0.22, x, 0.14, z - d / 2, matConcrete, true);
+        addBox(w, 0.28, 0.22, x, 0.14, z + d / 2, matConcrete, true);
+        addBox(0.22, 0.28, d, x - w / 2, 0.14, z, matConcrete, true);
+        addBox(0.22, 0.28, d, x + w / 2, 0.14, z, matConcrete, true);
+        // 土と低木・花
+        addBox(w - 0.2, 0.18, d - 0.2, x, 0.09, z, matGround, false, false);
+
+        const cols = Math.max(2, Math.floor((w - 0.8) / 1.2));
+        const rows = Math.max(1, Math.floor((d - 0.8) / 1.2));
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const fx = x - ((cols - 1) * 1.2) / 2 + c * 1.2;
+            const fz = z - ((rows - 1) * 1.2) / 2 + r * 1.2;
+            const shrub = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 1), (r + c) % 2 === 0 ? matLeaves : matLeavesLight);
+            shrub.position.set(fx, 0.42, fz);
+            shrub.castShadow = true;
+            scene.add(shrub);
+
+            const blossom = new THREE.Mesh(
+              new THREE.SphereGeometry(0.11, 8, 8),
+              (r + c) % 2 === 0 ? matFlowerRed : matFlowerYellow
+            );
+            blossom.position.set(fx + 0.12, 0.72, fz + 0.08);
+            scene.add(blossom);
+          }
+        }
       }
 
       function addStudentDeskSet(x, baseY, z) {
@@ -810,24 +976,26 @@
         addSittableChair(x, baseY, z + 0.34, 0, '生徒用椅子');
       }
 
-      // 部屋内部の家具を配置する共通関数
+      // 部屋内部の家具を配置する共通関数（教室は黒板・教卓・生徒机を廊下側/教卓側に正しく配置）
       function populateRoomFurniture(room, x0, x1, baseY, roomCenterZ, wingZ0, hallWallZ, doorX, floorNum) {
         const rx = (x0 + x1) / 2;
         const w = x1 - x0;
         if (room.type === 'classroom') {
           const boardW = Math.min(3.6, w * 0.65);
+          const boardZ = hallWallZ - 0.16;
           const boardMesh = new THREE.Mesh(new THREE.BoxGeometry(boardW, 1.2, 0.08), new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.75 }));
-          boardMesh.position.set(rx, baseY + 1.55, wingZ0 + 0.22);
+          boardMesh.position.set(rx, baseY + 1.55, boardZ);
+          boardMesh.rotation.y = Math.PI;
           scene.add(boardMesh);
-          addBox(boardW + 0.12, 0.06, 0.15, rx, baseY + 0.94, wingZ0 + 0.25, matDeskTop, false);
-          addBox(1.05, 0.78, 0.62, rx, baseY + 0.51, wingZ0 + 1.05, matDeskTop, true);
-          addInteractiveDrawer(rx, baseY + 0.60, wingZ0 + 1.05, 0.85, 0, `${room.name} 教卓引き出し`);
+          addBox(boardW + 0.12, 0.06, 0.15, rx, baseY + 0.94, hallWallZ - 0.20, matDeskTop, false);
+          addBox(1.05, 0.78, 0.62, rx, baseY + 0.51, hallWallZ - 1.05, matDeskTop, true);
+          addInteractiveDrawer(rx, baseY + 0.60, hallWallZ - 1.05, 0.85, 0, `${room.name} 教卓引き出し`);
 
           const cols = Math.max(2, Math.floor((w - 1.4) / 1.4));
           for (let row = 0; row < 3; row++) {
             for (let col = 0; col < cols; col++) {
               const dx = rx - ((cols - 1) * 1.4) / 2 + col * 1.4;
-              const dz = roomCenterZ - 0.8 + row * 1.55;
+              const dz = wingZ0 + 1.6 + row * 1.55;
               addStudentDeskSet(dx, baseY, dz);
             }
           }
@@ -905,6 +1073,15 @@
           addBox(2.0, 0.72, 1.0, rx, baseY + 0.36, roomCenterZ + 1.6, matDeskTop, true);
           addSittableChair(rx - 0.45, baseY, roomCenterZ + 2.25, 0, '図書室チェア');
           addSittableChair(rx + 0.45, baseY, roomCenterZ + 2.25, 0, '図書室チェア');
+        } else if (room.type === 'music') {
+          addMusicPiano(rx - 1.5, baseY, roomCenterZ - 1.2, Math.PI);
+          for (let r = 0; r < 2; r++) {
+            for (let c = 0; c < 3; c++) {
+              const wx = rx - 1.4 + c * 1.5;
+              const wz = roomCenterZ + 0.5 + r * 1.45;
+              addSittableChair(wx, baseY, wz, Math.PI, '音楽室 椅子');
+            }
+          }
         } else if (room.type === 'lab') {
           for (let r = 0; r < 2; r++) {
             for (let c = 0; c < 2; c++) {
@@ -924,17 +1101,23 @@
         }
       }
 
-      // 独立した中央階段室（1F→2F→3F・部屋に一切貫通しない独立構造）
+      // 独立した中央階段室（1F→2F→3F・部屋に一切貫通しない独立構造＋厚い基礎床）
       function buildStairwellTower(stairX, baseY, floorH, zNorth, zSouth, floorNum, labelPrefix) {
         const stairW = 4.6;
         const x0 = stairX - stairW / 2;
         const x1 = stairX + stairW / 2;
         const zCenter = (zNorth + zSouth) / 2;
+        const depthLen = zSouth - zNorth;
+
+        // 階段室床・下地基礎（緑の草地が突き抜けないよう十分な厚みを確保）
+        addBox(stairW + 0.4, 0.36, depthLen + 0.4, stairX, baseY - 0.14, zCenter, matConcrete, false);
+        addBox(stairW, 0.22, depthLen, stairX, baseY - 0.04, zCenter, matFloorTile, false);
+        addFloorZone(stairX, zCenter, stairW + 0.2, depthLen + 0.2, baseY, `${labelPrefix}${floorNum}F 中央階段ホール`, floorNum);
 
         // 北側外壁（階段室奥の壁・窓付き）および左右の内壁で完全に囲む
         addWindowedWallZ(zNorth, baseY, floorH, x0, x1, 2, true, false);
-        addBox(0.22, floorH, zSouth - zNorth, x0, baseY + floorH / 2, zCenter, matWallInt, true);
-        addBox(0.22, floorH, zSouth - zNorth, x1, baseY + floorH / 2, zCenter, matWallInt, true);
+        addBox(0.22, floorH, depthLen, x0, baseY + floorH / 2, zCenter, matWallInt, true);
+        addBox(0.22, floorH, depthLen, x1, baseY + floorH / 2, zCenter, matWallInt, true);
 
         if (floorNum < 3) {
           const halfH = floorH / 2;
@@ -947,7 +1130,7 @@
           const lane1X = stairX - 1.05;
           const hyp1 = Math.hypot(runLenZ, halfH);
           const ang1 = Math.atan2(halfH, runLenZ);
-          const ramp1 = new THREE.Mesh(new THREE.BoxGeometry(runW, 0.16, hyp1), matFloorTile);
+          const ramp1 = new THREE.Mesh(new THREE.BoxGeometry(runW, 0.28, hyp1), matFloorTile);
           ramp1.position.set(lane1X, baseY + halfH / 2, (startZ + (landZ + 0.65)) / 2);
           ramp1.rotation.x = ang1;
           ramp1.castShadow = true;
@@ -956,7 +1139,7 @@
 
           for (let s = 0; s < 8; s++) {
             const t = (s + 0.5) / 8;
-            addBox(runW, 0.05, 0.30, lane1X, baseY + t * halfH, startZ - t * runLenZ, matFloorTile, false, false);
+            addBox(runW, 0.06, 0.30, lane1X, baseY + t * halfH, startZ - t * runLenZ, matFloorTile, false, false);
           }
 
           stairRamps.push({
@@ -971,7 +1154,7 @@
           });
 
           // 踊り場（北側）
-          addBox(stairW - 0.3, 0.18, 1.35, stairX, baseY + halfH - 0.09, landZ, matFloorTile, false);
+          addBox(stairW - 0.2, 0.28, 1.45, stairX, baseY + halfH - 0.12, landZ, matFloorTile, false);
           stairRamps.push({
             axis: 'flat',
             minX: x0 + 0.15,
@@ -985,7 +1168,7 @@
 
           // 上り後半（北→南：右レーン x = stairX + 1.05）
           const lane2X = stairX + 1.05;
-          const ramp2 = new THREE.Mesh(new THREE.BoxGeometry(runW, 0.16, hyp1), matFloorTile);
+          const ramp2 = new THREE.Mesh(new THREE.BoxGeometry(runW, 0.28, hyp1), matFloorTile);
           ramp2.position.set(lane2X, baseY + halfH + halfH / 2, (startZ + (landZ + 0.65)) / 2);
           ramp2.rotation.x = -ang1;
           ramp2.castShadow = true;
@@ -994,7 +1177,7 @@
 
           for (let s = 0; s < 8; s++) {
             const t = (s + 0.5) / 8;
-            addBox(runW, 0.05, 0.30, lane2X, baseY + halfH + t * halfH, (landZ + 0.65) + t * runLenZ, matFloorTile, false, false);
+            addBox(runW, 0.06, 0.30, lane2X, baseY + halfH + t * halfH, (landZ + 0.65) + t * runLenZ, matFloorTile, false, false);
           }
 
           stairRamps.push({
@@ -1024,26 +1207,27 @@
         const stX0 = stairX - stairW / 2;
         const stX1 = stairX + stairW / 2;
 
-        // 廊下床（左側・右側・階段前を隙間なく構築）
+        // 廊下床（左側・右側・階段前を隙間なく構築＋厚い床下地）
         const leftSpanW = stX0 - x0;
         const rightSpanW = x1 - stX1;
 
         if (floorNum === 1) {
+          addBox(totalW + 0.6, 0.36, hallD + 0.6, centerX, baseY - 0.16, hallCenterZ, matConcrete, false);
           addBox(totalW, 0.2, hallD, centerX, baseY - 0.04, hallCenterZ, matFloorWood, false);
-          addBox(totalW + 0.4, 0.22, hallD + 0.4, centerX, baseY - 0.12, hallCenterZ, matConcrete, false);
           addFloorZone(centerX, hallCenterZ, totalW + 0.4, hallD + 0.4, baseY, `${bldgName}${floorNum}F 廊下`, floorNum);
         } else {
           // 左側廊下
+          addBox(leftSpanW + 0.3, 0.32, hallD + 0.4, x0 + leftSpanW / 2, baseY - 0.14, hallCenterZ, matConcrete, false);
           addBox(leftSpanW, 0.2, hallD, x0 + leftSpanW / 2, baseY - 0.04, hallCenterZ, matFloorWood, false);
-          addBox(leftSpanW + 0.2, 0.22, hallD + 0.4, x0 + leftSpanW / 2, baseY - 0.12, hallCenterZ, matConcrete, false);
           addFloorZone(x0 + leftSpanW / 2, hallCenterZ, leftSpanW + 0.3, hallD + 0.4, baseY, `${bldgName}${floorNum}F 廊下`, floorNum);
 
           // 右側廊下
+          addBox(rightSpanW + 0.3, 0.32, hallD + 0.4, stX1 + rightSpanW / 2, baseY - 0.14, hallCenterZ, matConcrete, false);
           addBox(rightSpanW, 0.2, hallD, stX1 + rightSpanW / 2, baseY - 0.04, hallCenterZ, matFloorWood, false);
-          addBox(rightSpanW + 0.2, 0.22, hallD + 0.4, stX1 + rightSpanW / 2, baseY - 0.12, hallCenterZ, matConcrete, false);
           addFloorZone(stX1 + rightSpanW / 2, hallCenterZ, rightSpanW + 0.3, hallD + 0.4, baseY, `${bldgName}${floorNum}F 廊下`, floorNum);
 
           // 階段室前の南側通路帯（zHallWall 〜 zSouth）
+          addBox(stairW + 0.2, 0.32, hallD + 0.4, stairX, baseY - 0.14, hallCenterZ, matConcrete, false);
           addBox(stairW, 0.2, hallD, stairX, baseY - 0.04, hallCenterZ, matFloorWood, false);
           addFloorZone(stairX, hallCenterZ, stairW + 0.3, hallD + 0.3, baseY, `${bldgName}${floorNum}F 階段前廊下`, floorNum);
         }
@@ -1077,7 +1261,7 @@
         // 独立階段室（zNorth 〜 zHallWall の間にすっぽり収める）
         buildStairwellTower(stairX, baseY, floorH, zNorth, zHallWall, floorNum, bldgName);
 
-        // 部屋群の構築ヘルパー
+        // 部屋群の構築ヘルパー（外周のみ窓を設置し、廊下側壁は黒板・ドア用壁として構築）
         function buildRoomGroup(rooms, grpX0, grpX1) {
           const totalWeight = rooms.reduce((acc, r) => acc + (r.weight || 1), 0);
           let curX = grpX0;
@@ -1088,26 +1272,26 @@
             const rx = (rx0 + rx1) / 2;
             curX = rx1;
 
-            // 床・天井・床判定
+            // 厚い床下地・床板・床判定
+            addBox(rw + 0.2, 0.36, roomD + 0.2, rx, baseY - 0.16, roomCenterZ, matConcrete, false);
             addBox(rw, 0.2, roomD, rx, baseY - 0.04, roomCenterZ, matFloorWood, false);
-            addBox(rw, 0.22, roomD, rx, baseY - 0.12, roomCenterZ, matConcrete, false);
             addFloorZone(rx, roomCenterZ, rw + 0.2, roomD + 0.3, baseY, `${bldgName}${floorNum}F ${room.name}`, floorNum);
 
             if (idx > 0) {
               addBox(0.2, floorH, roomD, rx0, baseY + floorH / 2, roomCenterZ, matWallInt, true);
             }
 
-            // 北側窓壁
+            // 北側窓壁（外周側）
             addWindowedWallZ(zNorth, baseY, floorH, rx0, rx1, Math.max(1, Math.round(rw / 2.2)), true, false);
 
-            // 廊下側壁＆ドア
+            // 廊下側壁＆ドア（窓なし壁＋ドア開口）
             const doorW = 1.2;
             const doorX = rx;
             const lw = Math.max(0.2, (doorX - doorW / 2) - rx0);
             const rwall = Math.max(0.2, rx1 - (doorX + doorW / 2));
-            addBox(lw, floorH, 0.2, rx0 + lw / 2, baseY + floorH / 2, zHallWall, matWallInt, true);
-            addBox(rwall, floorH, 0.2, rx1 - rwall / 2, baseY + floorH / 2, zHallWall, matWallInt, true);
-            addBox(doorW, floorH - 2.25, 0.2, doorX, baseY + 2.25 + (floorH - 2.25) / 2, zHallWall, matWallInt, true);
+            addBox(lw, floorH, 0.22, rx0 + lw / 2, baseY + floorH / 2, zHallWall, matWallInt, true);
+            addBox(rwall, floorH, 0.22, rx1 - rwall / 2, baseY + floorH / 2, zHallWall, matWallInt, true);
+            addBox(doorW, floorH - 2.25, 0.22, doorX, baseY + 2.25 + (floorH - 2.25) / 2, zHallWall, matWallInt, true);
 
             const signBg = room.isSecurity ? '#4a1515' : (room.type === 'toilet_m' ? '#1e3a8a' : (room.type === 'toilet_f' ? '#831843' : '#1e325c'));
             addDoorUnit(doorX, baseY, zHallWall, doorW, 2.2, 0, false, -1, true, false, room.name);
@@ -1180,7 +1364,7 @@
         ],
         rightRooms: [
           { name: '手洗い（共用）', type: 'sink_area', weight: 0.9 },
-          { name: '音楽室', type: 'lab', weight: 2.6 }
+          { name: '音楽室', type: 'music', weight: 2.6 }
         ]
       });
       addBox(mainW + 0.6, 0.4, mainRoomD + mainHallD + 0.6, mainCenterX, 3 * floorH + 0.3, mainZNorth + (mainRoomD + mainHallD) / 2, matRoof, false);
@@ -1192,6 +1376,7 @@
 
       // 左張り出し：3年生教室
       const g3X = -21.5, g3W = 11.0;
+      addBox(g3W + 0.4, 0.36, annexD + 0.4, g3X, 0.04, (annexZ0 + annexZ1) / 2, matConcrete, false);
       addBox(g3W, 0.2, annexD, g3X, 0.16, (annexZ0 + annexZ1) / 2, matFloorWood, false);
       addFloorZone(g3X, (annexZ0 + annexZ1) / 2, g3W, annexD, 0.2, '本館1F 3年生教室', 1);
       addBox(0.24, floorH, annexD, g3X - g3W / 2, 0.2 + floorH / 2, (annexZ0 + annexZ1) / 2, matWallExt, true);
@@ -1203,6 +1388,7 @@
 
       // 中央張り出し：児童昇降口（正面玄関）
       const entX = -3.0, entW = 6.2;
+      addBox(entW + 0.4, 0.36, annexD + 0.4, entX, 0.04, (annexZ0 + annexZ1) / 2, matConcrete, false);
       addBox(entW, 0.2, annexD, entX, 0.16, (annexZ0 + annexZ1) / 2, matFloorTile, false);
       addFloorZone(entX, (annexZ0 + annexZ1) / 2, entW + 0.4, annexD + 0.4, 0.2, '児童昇降口（正面玄関）', 1);
       addBox(0.24, floorH, annexD, entX - entW / 2, 0.2 + floorH / 2, (annexZ0 + annexZ1) / 2, matWallExt, true);
@@ -1216,6 +1402,7 @@
 
       // 右張り出し：給食室
       const lunchX = 14.0, lunchW = 11.5;
+      addBox(lunchW + 0.4, 0.36, annexD + 0.4, lunchX, 0.04, (annexZ0 + annexZ1) / 2, matConcrete, false);
       addBox(lunchW, 0.2, annexD, lunchX, 0.16, (annexZ0 + annexZ1) / 2, matFloorTile, false);
       addFloorZone(lunchX, (annexZ0 + annexZ1) / 2, lunchW, annexD, 0.2, '本館1F 給食室', 1);
       addBox(0.24, floorH, annexD, lunchX - lunchW / 2, 0.2 + floorH / 2, (annexZ0 + annexZ1) / 2, matWallExt, true);
@@ -1225,11 +1412,20 @@
       addSign('給食室', lunchX - 1.5, 2.45, annexZ0 - 0.14, Math.PI, '#7f1d1d');
       addBox(lunchW + 0.4, 0.35, annexD + 0.4, (g3X + lunchX) / 2, 0.2 + floorH + 0.17, (annexZ0 + annexZ1) / 2, matRoof, false);
 
-      // 本館と南舎の間の連絡通路（正面玄関前広場）
+      // 本館と南舎の間の連絡通路＆屋根付き渡り廊下
       const plazaZ0 = annexZ1; // -17.8
       const plazaZ1 = -13.0;
-      addBox(56, 0.16, plazaZ1 - plazaZ0, 0, 0.12, (plazaZ0 + plazaZ1) / 2, matAsphalt, false, false);
-      addFloorZone(0, (plazaZ0 + plazaZ1) / 2, 56, plazaZ1 - plazaZ0 + 0.5, 0.2, '正面玄関前・連絡通路', 1);
+      const plazaCenterZ = (plazaZ0 + plazaZ1) / 2;
+      addBox(56, 0.24, plazaZ1 - plazaZ0, 0, 0.08, plazaCenterZ, matAsphalt, false, false);
+      addFloorZone(0, plazaCenterZ, 56, plazaZ1 - plazaZ0 + 0.5, 0.2, '正面玄関前・連絡通路', 1);
+
+      // 本館〜南舎 渡り廊下（X = 2.5 付近、Z = -17.8 〜 -13.0）
+      const bridgeX = 2.5, bridgeW = 4.6, bridgeD = plazaZ1 - plazaZ0 + 0.4;
+      addBox(bridgeW, 0.22, bridgeD, bridgeX, 0.16, plazaCenterZ, matFloorTile, false);
+      addFloorZone(bridgeX, plazaCenterZ, bridgeW + 0.4, bridgeD + 0.4, 0.2, '本館・南舎 渡り廊下', 1);
+      addBox(0.18, 2.75, bridgeD, bridgeX - bridgeW / 2, 0.2 + 1.375, plazaCenterZ, matWallExt, true);
+      addBox(0.18, 2.75, bridgeD, bridgeX + bridgeW / 2, 0.2 + 1.375, plazaCenterZ, matWallExt, true);
+      addBox(bridgeW + 0.5, 0.28, bridgeD + 0.4, bridgeX, 0.2 + 2.85, plazaCenterZ, matRoof, false);
 
       // =========================================================
       // 2. 南舎（1F〜3F・配置図IMG_2044準拠）
@@ -1302,6 +1498,7 @@
         { cx: 11.5, name: '放課後第1児童クラブ' }
       ].forEach((cl) => {
         const cw = 15.0;
+        addBox(cw + 0.4, 0.36, clubD + 0.4, cl.cx, 0.04, (clubZ0 + clubZ1) / 2, matConcrete, false);
         addBox(cw, 0.2, clubD, cl.cx, 0.16, (clubZ0 + clubZ1) / 2, matFloorWood, false);
         addFloorZone(cl.cx, (clubZ0 + clubZ1) / 2, cw, clubD, 0.2, cl.name, 1);
         addBox(0.24, floorH, clubD, cl.cx - cw / 2, 0.2 + floorH / 2, (clubZ0 + clubZ1) / 2, matWallExt, true);
@@ -1313,13 +1510,14 @@
       });
 
       // 渡り廊下（南舎1F〜児童クラブ〜体育館）
-      addBox(4.8, 0.18, 10.0, 0, 0.15, 2.0, matFloorTile, false);
+      addBox(4.8, 0.24, 10.0, 0, 0.12, 2.0, matFloorTile, false);
       addFloorZone(0, 2.0, 5.2, 10.5, 0.2, '体育館連絡通路', 1);
 
       // =========================================================
       // 3. 体育館（配置図下部・Z = +14）
       // =========================================================
       const gymX = 2.0, gymZ = 14.0, gymW = 36, gymD = 15, gymH = floorH * 3.0;
+      addBox(gymW + 0.6, 0.36, gymD + 0.6, gymX, 0.04, gymZ, matConcrete, false);
       addBox(gymW, 0.2, gymD, gymX, 0.1, gymZ, matFloorWood, false);
       addFloorZone(gymX, gymZ, gymW, gymD, 0.2, '体育館', 1);
 
@@ -1345,17 +1543,17 @@
       addSign('体育館', gymX, 2.8, gymZ - gymD / 2 - 0.15, Math.PI, '#0d224c', '舞川市立桜川小学校');
 
       // =========================================================
-      // 4. 運動場・桜並木・25mプール
+      // 4. 運動場・桜並木・花壇・25mプール
       // =========================================================
       const outerGround = new THREE.Mesh(new THREE.PlaneGeometry(660, 660), matGrass);
       outerGround.rotation.x = -Math.PI / 2;
-      outerGround.position.y = -0.05;
+      outerGround.position.y = -0.18;
       outerGround.receiveShadow = true;
       scene.add(outerGround);
 
       const fieldX = -38, fieldZ = 10, fieldW = 36, fieldD = 32;
-      addBox(fieldW, 0.1, fieldD, fieldX, 0, fieldZ, matGround, false, false);
-      addFloorZone(fieldX, fieldZ, fieldW, fieldD, 0, '運動場（校庭）', 1);
+      addBox(fieldW, 0.14, fieldD, fieldX, -0.02, fieldZ, matGround, false, false);
+      addFloorZone(fieldX, fieldZ, fieldW, fieldD, 0.05, '運動場（校庭）', 1);
 
       const trackOuter = new THREE.Mesh(
         new THREE.RingGeometry(11, 11.35, 64),
@@ -1366,11 +1564,15 @@
       trackOuter.position.set(fieldX, 0.06, fieldZ);
       scene.add(trackOuter);
 
-      // 配置図の桜の木
-      addTree(-52, 22, 1.2, true);
+      // 配置図の桜の木・常緑樹・花壇
+      addTree(-52, 22, 1.25, true);
       addTree(-44, 24, 1.15, true);
-      addTree(24, 20, 1.2, true);
-      addTree(28, 12, 1.1, true);
+      addTree(-48, 15, 1.0, false);
+      addTree(24, 20, 1.25, true);
+      addTree(28, 12, 1.15, true);
+      addTree(25, 4, 1.05, false);
+      addFlowerBed(-14, -15.4, 6.4, 1.6);
+      addFlowerBed(12, -15.4, 6.4, 1.6);
 
       // 25mプール（東側エリア X = 44, Z = -12）
       const poolAreaX = 44, poolAreaZ = -12, poolAreaW = 18, poolAreaD = 30;
@@ -1390,7 +1592,7 @@
       addSign('25mプール', poolAreaX - poolAreaW / 2 - 0.5, 2.2, poolAreaZ, -Math.PI / 2, '#1e3a8a');
 
       // =========================================================
-      // 5. 操作・着席・引き出し・便器・監視カメラ/PC処理
+      // 5. 操作・着席・引き出し・便器・ピアノ・監視カメラ/PC処理
       // =========================================================
       let isPlaying = false;
       let yaw = 0;
@@ -1547,7 +1749,7 @@
       function findNearestInteractable() {
         const refPos = new THREE.Vector3(playerPos.x, playerPos.y + 1.0, playerPos.z);
         let best = null;
-        let bestDist = 2.6;
+        let bestDist = 2.8;
         for (const item of interactables) {
           if (item.kind === 'chair' && seatedChair) continue;
           const dist = item.pos.distanceTo(refPos);
@@ -1646,6 +1848,9 @@
             } else if (near.kind === 'curtain') {
               near.isOpen = !near.isOpen;
               flavorEl.textContent = `【カーテン】${near.label}を${near.isOpen ? '開けました' : '閉めました'}。`;
+            } else if (near.kind === 'piano') {
+              const note = playPianoNote();
+              flavorEl.textContent = `【ピアノ演奏】音楽室のピアノで「${note}」を弾きました。`;
             }
           }
         }
@@ -1837,6 +2042,8 @@
                 promptEl.textContent = `[E] ${near.label} を${near.isOpen ? '閉める/しまう' : '開ける/引き出す'}`;
               } else if (near.kind === 'toilet' || near.kind === 'urinal') {
                 promptEl.textContent = `[E] ${near.label} を操作（フタ開閉・洗浄）`;
+              } else if (near.kind === 'piano') {
+                promptEl.textContent = `[E] ${near.label}`;
               } else if (near.kind === 'cctv_pc') {
                 promptEl.textContent = `[C] ${near.label}`;
               }
